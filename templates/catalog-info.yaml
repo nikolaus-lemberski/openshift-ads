@@ -1,0 +1,9 @@
+# Discovered automatically by RHDH's GitLab catalog provider (repo rhdh/postgres-self-service).
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: postgres-self-service
+  description: Self-service PostgreSQL ordering template (demo add-on)
+spec:
+  targets:
+    - ./postgres-database/template.yaml

@@ -1,0 +1,32 @@
+# Connects to demo-db using only the operator-generated Secret.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: psql-test
+  namespace: pg-manual-test
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: psql
+          image: ghcr.io/cloudnative-pg/postgresql:17
+          command:
+            - sh
+            - -c
+            - |
+              set -e
+              psql "$DB_URI" -c 'select version();'
+              psql "$DB_URI" -c 'create table if not exists hello(id serial primary key, msg text);'
+              psql "$DB_URI" -c "insert into hello(msg) values ('hello from psql-test');"
+              psql "$DB_URI" -c 'select * from hello;'
+          env:
+            - name: DB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: demo-db-app
+                  key: uri
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 200m, memory: 128Mi }

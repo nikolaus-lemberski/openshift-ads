@@ -1,0 +1,3 @@
+# local credentials - never commit
+.env
+*.token

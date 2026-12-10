@@ -1,0 +1,24 @@
+# Single-instance CloudNativePG cluster. Namespace comes from the Argo CD app destination.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: demo-db
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  inheritedMetadata:
+    labels:
+      backstage.io/kubernetes-id: demo-db

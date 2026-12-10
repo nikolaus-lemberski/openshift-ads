@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ${{ values.name }}-db
+  namespace: ${{ values.gitops_namespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    backstage.io/kubernetes-id: ${{ values.name }}
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ${{ values.namespace }}
+  source:
+    repoURL: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-db-gitops.git
+    targetRevision: main
+    path: database
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        app.kubernetes.io/part-of: postgres-self-service
+      annotations:
+        openshift.io/description: 'PostgreSQL database ${{ values.name }}'
+        openshift.io/requester: '${{ values.owner }}'
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

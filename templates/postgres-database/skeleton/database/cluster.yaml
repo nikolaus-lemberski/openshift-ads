@@ -1,0 +1,33 @@
+{%- if values.size == "large" %}
+{%- set cpuReq = "1" %}{%- set cpuLim = "4" %}{%- set memReq = "2Gi" %}{%- set memLim = "4Gi" %}{%- set storage = "20Gi" %}
+{%- elif values.size == "medium" %}
+{%- set cpuReq = "500m" %}{%- set cpuLim = "2" %}{%- set memReq = "1Gi" %}{%- set memLim = "2Gi" %}{%- set storage = "10Gi" %}
+{%- else %}
+{%- set cpuReq = "250m" %}{%- set cpuLim = "1" %}{%- set memReq = "512Mi" %}{%- set memLim = "1Gi" %}{%- set storage = "5Gi" %}
+{%- endif -%}
+# Single-instance PostgreSQL managed by the CloudNativePG operator.
+# Size: ${{ values.size }}. Edit and commit to change it - Argo CD syncs automatically.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ${{ values.name }}
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:${{ values.pgVersion }}
+  bootstrap:
+    initdb:
+      database: ${{ values.databaseName }}
+      owner: ${{ values.databaseOwner }}
+  storage:
+    size: ${{ storage }}
+  resources:
+    requests:
+      cpu: "${{ cpuReq }}"
+      memory: ${{ memReq }}
+    limits:
+      cpu: "${{ cpuLim }}"
+      memory: ${{ memLim }}
+  inheritedMetadata:
+    labels:
+      backstage.io/kubernetes-id: ${{ values.name }}
+      app.kubernetes.io/part-of: postgres-self-service

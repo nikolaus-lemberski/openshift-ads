@@ -1,0 +1,21 @@
+# Bootstrap app - what the RHDH action argocd:create-resources creates in Phase 3.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-db-bootstrap
+  namespace: {{ rhdh_gitops_namespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ rhdh_gitops_namespace }}
+  source:
+    repoURL: https://{{ gitlab_host }}/parasol/demo-db-gitops.git
+    targetRevision: main
+    path: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

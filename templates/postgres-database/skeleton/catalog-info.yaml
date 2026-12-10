@@ -1,0 +1,33 @@
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: ${{ values.name }}-db
+  title: ${{ values.name }} (PostgreSQL)
+  {%- if values.description %}
+  description: ${{ values.description | dump }}
+  {%- else %}
+  description: PostgreSQL ${{ values.pgVersion }} database, size ${{ values.size }}
+  {%- endif %}
+  annotations:
+    argocd/app-name: ${{ values.name }}-db
+    argocd/instance-name: main
+    backstage.io/kubernetes-id: ${{ values.name }}
+    backstage.io/kubernetes-namespace: ${{ values.namespace }}
+    backstage.io/techdocs-ref: dir:.
+    gitlab.com/project-slug: ${{ values.gitlabGroup }}/${{ values.name }}-db-gitops
+  tags:
+    - postgresql
+    - database
+  links:
+    - url: https://rhdh-gitops-server-rhdh-gitops.${{ values.cluster_subdomain }}/applications/${{ values.gitops_namespace }}/${{ values.name }}-db
+      title: Argo CD application
+      icon: dashboard
+    - url: https://console-openshift-console.${{ values.cluster_subdomain }}/k8s/ns/${{ values.namespace }}/postgresql.cnpg.io~v1~Cluster/${{ values.name }}
+      title: OpenShift console
+      icon: dashboard
+spec:
+  type: database
+  owner: ${{ values.owner }}
+  {%- if values.system %}
+  system: ${{ values.system }}
+  {%- endif %}

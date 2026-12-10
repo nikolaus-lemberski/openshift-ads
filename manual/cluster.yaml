@@ -1,0 +1,25 @@
+# Minimal CloudNativePG cluster - created by hand, no Argo CD / RHDH involved.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: demo-db
+  namespace: pg-manual-test
+spec:
+  instances: 1          # always single instance - demo focus is the portal, not HA
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  bootstrap:
+    initdb:
+      database: app       # database created at bootstrap
+      owner: app          # owner role; password generated into Secret demo-db-app
+  storage:
+    size: 5Gi             # default StorageClass (ODF ceph-rbd)
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  inheritedMetadata:
+    labels:
+      backstage.io/kubernetes-id: demo-db   # lets RHDH Kubernetes/Topology find the pods later

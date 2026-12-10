@@ -1,0 +1,5 @@
+site_name: Order PostgreSQL Database
+nav:
+  - Overview: index.md
+plugins:
+  - techdocs-core
