@@ -9,7 +9,7 @@ It is applied on the fly to a freshly ordered cluster, using only this folder.
 |---|---|---|---|
 | 0 | Environment check | ✔ done | `scripts/check-environment.sh` |
 | 1 | Operator + hand-made database | ✔ done | [docs/01](docs/01-operator-and-manual-db.md) |
-| 2 | Database via GitLab + Argo CD | ✔ done | [docs/02](docs/02-gitops-db.md) |
+| 2 | Database via GitLab + Argo CD | ✔ done (the hand-made example was removed after Phase 3; the skeleton is the single source) | [docs/02](docs/02-gitops-db.md) |
 | 3 | RHDH template "Order PostgreSQL Database" | ✔ done (API rehearsal) | [docs/03](docs/03-rhdh-template.md) |
 
 The demo cluster used for development was torn down on 2026-12-10.
