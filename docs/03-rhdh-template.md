@@ -1,7 +1,7 @@
 # 03: Developer Hub template "Order PostgreSQL Database"
 
 Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`).
-The UI walkthrough as `dev1` is still open (see [PLAN](../PLAN.md)).
+The UI walkthrough as `dev1` is still open.
 
 ## Publish
 
@@ -72,3 +72,12 @@ loads the RHDH backend). Don't reuse a name you just deleted (namespace terminat
 ./scripts/cleanup.sh inventory                         # everything for that DB
 ./scripts/cleanup.sh --template                        # the template itself
 ```
+
+## Maintaining the template
+
+- Cluster-specific values use the demo's `{{ gitlab_host }}`, `{{ rhdh_gitops_namespace }}` and
+  `{{ cluster_subdomain }}` placeholders, **only in `template.yaml`**. They are passed into the
+  skeleton as `values.*`. `publish-template.sh` fails if any are left unreplaced.
+- `publish:gitlab` in RHDH 1.9 rejects a `description` input.
+- After changing the skeleton's Nunjucks logic (`{% if %}` blocks in `database/cluster.yaml`,
+  `catalog-info.yaml`), re-publish and run `test-order.sh` with different sizes/options.

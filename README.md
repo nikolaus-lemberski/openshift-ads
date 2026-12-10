@@ -44,11 +44,22 @@ Then in RHDH: **Create… → Order PostgreSQL Database**. Demo script: [docs/03
 
 | Path | Content |
 |---|---|
-| [`PLAN.md`](PLAN.md) | Decisions, status, next steps |
 | [`docs/`](docs/) | 01 the operator, 02 how the GitOps part works, 03 RHDH template + demo script |
 | `prerequisites/operator/` | CloudNativePG Subscription |
 | `templates/` | RHDH template `postgres-database`: form, skeleton (= the GitOps repo of each DB) and catalog Location (docs/02, 03) |
 | `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`, shared `lib.sh` |
+
+## Design decisions
+
+- **CloudNativePG**: one simple `Cluster` resource, generates a Secret with `uri`/`jdbc-uri`, no
+  license, built-in Argo CD health check. A certified partner operator, **not a Red Hat supported
+  product**. Say so in customer demos.
+- **Single instance, own namespace `<name>-db`, no approval.** The demo is about the portal, not HA.
+  A database is ready ~2 min after ordering.
+- **One public GitLab repo per database**, synced by the `rhdh-gitops` Argo CD instance (bootstrap app →
+  child app). This is the same pattern as the demo's `quarkus-rest-api` template.
+- **Additive only.** The base demo is GitOps-managed with self-heal, so nothing it owns (RHDH config,
+  ArgoCD CRs) is changed. The template is registered from its own GitLab repo.
 
 ## Good to know
 
@@ -58,5 +69,3 @@ Then in RHDH: **Create… → Order PostgreSQL Database**. Demo script: [docs/03
 - **Credentials:** no tokens are created or stored. The scripts read the demo's own GitLab root token
   (`gitlab/root-user-personal-token`) and RHDH API token (`rhdh/backend-secret`) at run time.
   Override them with `GITLAB_TOKEN` / `RHDH_TOKEN`.
-- CloudNativePG is a certified partner operator, **not a Red Hat supported product**. Say so in
-  customer demos.
