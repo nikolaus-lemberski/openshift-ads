@@ -45,9 +45,8 @@ Then in RHDH: **Create… → Order PostgreSQL Database**. Demo script: [docs/03
 | Path | Content |
 |---|---|
 | [`PLAN.md`](PLAN.md) | Decisions, status, next steps |
-| [`docs/`](docs/) | 01 operator + manual DB, 02 how the GitOps part works, 03 RHDH template + demo script |
+| [`docs/`](docs/) | 01 the operator, 02 how the GitOps part works, 03 RHDH template + demo script |
 | `prerequisites/operator/` | CloudNativePG Subscription |
-| `manual/` | Hand-applied test database and psql Job (docs/01) |
 | `templates/` | RHDH template `postgres-database`: form, skeleton (= the GitOps repo of each DB) and catalog Location (docs/02, 03) |
 | `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`, shared `lib.sh` |
 
