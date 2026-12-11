@@ -1,17 +1,25 @@
 # 03: Developer Hub template "Order PostgreSQL Database"
 
 Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`).
-The UI walkthrough as `dev1` is still open.
+The UI walkthrough (`pe1` registers, `dev1` orders) is still open.
 
 ## Publish
 
 ```bash
-./scripts/publish-template.sh --register
+./scripts/publish-template.sh               # fill in cluster values, push templates/ to GitLab rhdh/postgres-self-service
 ```
-This fills in the cluster values (`{{ gitlab_host }}` etc.), pushes [`templates/`](../templates) to GitLab
-`rhdh/postgres-self-service`, and registers its `catalog-info.yaml` in RHDH. Without
-`--register`, the GitLab provider finds it within 5 min. Re-run after changing the template;
-`test-order.sh` forces RHDH to re-read it.
+Then register the template in the catalog in one of these ways:
+
+- **In the UI, as platform engineer (good for the demo).** Open RHDH in a **private browser
+  window** and log in as `pe1` (pe = platform engineer). Go to **Create… → Register Existing
+  Component**, paste the location URL printed by the script
+  (`https://gitlab-gitlab.<apps-domain>/rhdh/postgres-self-service/-/blob/main/catalog-info.yaml`)
+  → **Analyze → Import**. The private window keeps the `pe1` session separate from `dev1`, who
+  orders the database in the normal window.
+- **By script:** `./scripts/publish-template.sh --register`
+- **Do nothing:** the GitLab catalog provider finds the repo within 5 min.
+
+Re-run the script after changing the template. `test-order.sh` forces RHDH to re-read it.
 
 ## The form
 
@@ -50,10 +58,15 @@ and **GitLab** tabs. It also links to Argo CD and the OpenShift console.
 | `orders`: small, PG 17, `parasol` | 4/4 steps in ~10 s, DB ready **~2 min** after ordering, psql OK, TechDocs builds, Kubernetes plugin finds pod + services |
 | `cleantest`: medium, PG 18, `devteam1` | Correct image/size/resources. `cleanup.sh` removed everything (apps, AppProject, namespace, repo, catalog entity). |
 
-## Demo script (UI as `dev1`)
+## Demo script
 
-1. **Create… → Order PostgreSQL Database.** The platform team owns this golden path, it's
-   versioned in Git, and it offers guardrails instead of tickets.
+Use two browser windows: a **private window as `pe1`** (platform engineer) and a **normal window
+as `dev1`** (developer).
+
+0. **`pe1` publishes the golden path** (private window): register the template as described under
+   *Publish*. Show the template repo in GitLab: the platform team owns it and versions it in Git.
+1. **`dev1` orders** (normal window): **Create… → Order PostgreSQL Database.** Guardrails (sizes,
+   versions) instead of tickets.
 2. Enter `inventory`, owner `devteam1`, system `parasol-insurance`, small, PG 17, `parasol` → **Create**.
 3. Task page: 4 steps and the **Connection details** box. No password is shown or stored in Git.
 4. **GitOps repository:** `database/cluster.yaml` is the whole database.

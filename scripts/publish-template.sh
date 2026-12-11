@@ -40,7 +40,8 @@ if [[ "$REGISTER" == "true" ]]; then
     *)   echo "    registration failed (HTTP $code): $(cat "$tmp/resp.json")"; exit 1 ;;
   esac
 else
-  echo "==> RHDH discovers the template within ~5 min (GitLab provider)."
-  echo "    To skip the wait: re-run with --register, or in RHDH: Create... -> Register existing component -> $LOCATION_URL"
+  echo "==> Register the template in RHDH (or wait ~5 min for GitLab auto-discovery):"
+  echo "    UI: private browser window, log in as pe1 -> Create... -> Register Existing Component -> $LOCATION_URL"
+  echo "    or: re-run with --register"
 fi
 echo "==> Template: https://${RHDH_HOST}/create/templates/default/postgres-database"
