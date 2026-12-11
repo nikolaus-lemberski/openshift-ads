@@ -34,7 +34,7 @@ oc apply -k prerequisites/operator          # install CloudNativePG (~1-2 min)
 ./scripts/publish-template.sh               # template -> GitLab rhdh/postgres-self-service
 ```
 Register the template in RHDH: either in the UI as **`pe1`** (platform engineer) in a **private
-browser window** (*Create… → Register Existing Component*, paste the URL the script prints), or
+browser window** (*Create → Import an existing Git repository*, paste the URL the script prints), or
 by adding `--register` to the script. Then order a database as **`dev1`** (developer) in a normal
 window: **Create… → Order PostgreSQL Database**. Details and demo script: [docs/03](docs/03-rhdh-template.md).
 

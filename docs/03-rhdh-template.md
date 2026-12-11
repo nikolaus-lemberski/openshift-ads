@@ -1,7 +1,7 @@
 # 03: Developer Hub template "Order PostgreSQL Database"
 
-Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`).
-The UI walkthrough (`pe1` registers, `dev1` orders) is still open.
+Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`). UI screenshots from
+2026-12-11: `pe1` registers the template, `dev1` opens the order form.
 
 ## Publish
 
@@ -11,11 +11,14 @@ The UI walkthrough (`pe1` registers, `dev1` orders) is still open.
 Then register the template in the catalog in one of these ways:
 
 - **In the UI, as platform engineer (good for the demo).** Open RHDH in a **private browser
-  window** and log in as `pe1` (pe = platform engineer). Go to **Create… → Register Existing
-  Component**, paste the location URL printed by the script
+  window** and log in as `pe1` (pe = platform engineer). Go to **Create → Import an existing Git
+  repository**, paste the location URL printed by the script
   (`https://gitlab-gitlab.<apps-domain>/rhdh/postgres-self-service/-/blob/main/catalog-info.yaml`)
-  → **Analyze → Import**. The private window keeps the `pe1` session separate from `dev1`, who
-  orders the database in the normal window.
+  → **Analyze → Import**. If auto-discovery was faster, the wizard reports that the location
+  already exists and offers **Refresh** instead. The private window keeps the `pe1` session
+  separate from `dev1`, who orders the database in the normal window.
+
+  ![pe1: Import an existing Git repository](images/pe1-import-template.png)
 - **By script:** `./scripts/publish-template.sh --register`
 - **Do nothing:** the GitLab catalog provider finds the repo within 5 min.
 
@@ -65,9 +68,15 @@ as `dev1`** (developer).
 
 0. **`pe1` publishes the golden path** (private window): register the template as described under
    *Publish*. Show the template repo in GitLab: the platform team owns it and versions it in Git.
-1. **`dev1` orders** (normal window): **Create… → Order PostgreSQL Database.** Guardrails (sizes,
-   versions) instead of tickets.
+1. **`dev1` orders** (normal window): **Create… → Order PostgreSQL Database → Choose.** Guardrails
+   (sizes, versions) instead of tickets.
+
+   ![dev1: template card on the Create page](images/dev1-template-card.png)
+
 2. Enter `inventory`, owner `devteam1`, system `parasol-insurance`, small, PG 17, `parasol` → **Create**.
+
+   ![dev1: order form, page 1 of 4](images/dev1-order-form.png)
+
 3. Task page: 4 steps and the **Connection details** box. No password is shown or stored in Git.
 4. **GitOps repository:** `database/cluster.yaml` is the whole database.
 5. **Argo CD application:** bootstrap → child app → Cluster turns Healthy (~2 min).

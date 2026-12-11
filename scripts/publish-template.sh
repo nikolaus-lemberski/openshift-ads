@@ -41,7 +41,7 @@ if [[ "$REGISTER" == "true" ]]; then
   esac
 else
   echo "==> Register the template in RHDH (or wait ~5 min for GitLab auto-discovery):"
-  echo "    UI: private browser window, log in as pe1 -> Create... -> Register Existing Component -> $LOCATION_URL"
+  echo "    UI: private browser window, log in as pe1 -> Create -> Import an existing Git repository -> $LOCATION_URL"
   echo "    or: re-run with --register"
 fi
 echo "==> Template: https://${RHDH_HOST}/create/templates/default/postgres-database"
