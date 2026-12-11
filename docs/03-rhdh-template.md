@@ -1,7 +1,7 @@
 # 03: Developer Hub template "Order PostgreSQL Database"
 
-Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`). UI screenshots from
-2026-12-11: `pe1` registers the template, `dev1` opens the order form.
+Tested 2026-12-10 (RHDH 1.9) with API-driven orders (`scripts/test-order.sh`), and in the UI on
+2026-12-11: `pe1` registers the template, `dev1` orders a database (screenshots below).
 
 ## Publish
 
@@ -77,7 +77,10 @@ as `dev1`** (developer).
 
    ![dev1: order form, page 1 of 4](images/dev1-order-form.png)
 
-3. Task page: 4 steps and the **Connection details** box. No password is shown or stored in Git.
+3. Task page: 4 steps (~10 s) and the **Connection details** box. No password is shown or stored in Git.
+
+   ![dev1: order run with links and connection details](images/dev1-order-run.png)
+
 4. **GitOps repository:** `database/cluster.yaml` is the whole database.
 5. **Argo CD application:** bootstrap → child app → Cluster turns Healthy (~2 min).
 6. **Open in catalog:** relations, Argo CD, Kubernetes/Topology and Docs tabs.
