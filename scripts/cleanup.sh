@@ -48,4 +48,4 @@ for NAME in "$@"; do
   done
   unregister_locations "/${NAME}-db-gitops/"
 done
-echo "==> Done (namespaces may stay 'Terminating' for a while - see docs/01)."
+echo "==> Done (namespaces may stay 'Terminating' for a while - see README, Good to know)."
