@@ -38,60 +38,11 @@ No tickets, no manual steps, no credentials in Git.
 | Secrets | Vault + External Secrets Operator |
 | Data services | CloudNativePG operator (certified partner operator, **not a Red Hat supported product**) |
 
-## Two ways to run it
+## Set up (~30-45 min)
 
-| | [A: On the RHDP base demo](#option-a-on-the-rhdp-base-demo-5-min) | [B: On a fresh OpenShift cluster](#option-b-on-a-fresh-openshift-cluster-3045-min) |
-|---|---|---|
-| Starting point | RHDP catalog item **OpenShift Advanced App Platform Demo** (Red Hat internal) | Any OpenShift 4.20+ cluster, e.g. RHDP **OpenShift Container Platform Cluster** |
-| Installs | Only the CloudNativePG operator and the templates. Nothing the base demo manages changes | The whole platform from `platform/` (one script, then Argo CD installs the rest from Git) |
-| Time | ~5 min | ~30-45 min |
-| Extras | Base demo extras: Dev Spaces, Parasol Insurance app, Jira stub, Lightspeed, … | Trimmed to what the two golden paths need |
-
-The [demo scripts](#golden-path-1-order-postgresql-database) and the `test-*`, `verify-db`,
-`promote-app` and `cleanup*` scripts work the same on both.
-
-### Option A: On the RHDP base demo (~5 min)
-
-| | |
-|---|---|
-| **RHDP catalog item** (Red Hat internal) | OpenShift Advanced App Platform Demo |
-| **Order link** | https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-adv-app-platform-demo.prod |
-| **Upstream sources** | [`ocp-app-platform-demo-helm`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-helm), [`…-developer-hub-config`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-developer-hub-config), [`…-rhdh-templates`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-rhdh-templates) |
-
-The base demo already brings OpenShift, RHDH, OpenShift GitOps, internal GitLab, Keycloak and
-the Trusted Application Pipeline. This repo only **adds** objects on top of it.
-
-```bash
-oc login ...                                # as cluster-admin
-./scripts/check-environment.sh              # base demo in place?
-oc apply -k prerequisites/operator          # install CloudNativePG (~1-2 min)
-oc get csv -n openshift-operators | grep cloudnative-pg     # wait for "Succeeded"
-./scripts/publish-template.sh               # templates -> GitLab rhdh/postgres-self-service
-```
-
-The operator is a Subscription to `cloudnative-pg` (`certified-operators`, channel `stable-v1`) in
-`openshift-operators`, using the demo's existing `global-operators` OperatorGroup.
-
-Then register the templates in the catalog in one of these ways:
-
-- **In the UI, as platform engineer (good for the demo).** Open RHDH in a **private browser
-  window** and log in as `pe1`. Go to **Create → Import an existing Git repository**, paste the
-  location URL printed by the script
-  (`https://gitlab-gitlab.<apps-domain>/rhdh/postgres-self-service/-/blob/main/catalog-info.yaml`)
-  → **Analyze → Import**. If auto-discovery was faster, the wizard offers **Refresh** instead.
-  The private window keeps the `pe1` session separate from `dev1`, who uses the normal window.
-
-  ![pe1: Import an existing Git repository](images/pe1-import-template.png)
-- **By script:** `./scripts/publish-template.sh --register`
-- **Do nothing:** the GitLab catalog provider finds the repo within 5 min.
-
-Re-run `publish-template.sh` after changing a template.
-
-### Option B: On a fresh OpenShift cluster (~30-45 min)
-
-`platform/` installs the whole platform on a plain OpenShift cluster, the same way RHDP installs
-the base demo: one bash script installs OpenShift GitOps and creates **one** root Argo CD
-Application, and Argo CD installs the rest from Git.
+`platform/` installs the whole platform on a plain OpenShift cluster: one bash script installs
+OpenShift GitOps and creates **one** root Argo CD Application, and Argo CD installs the rest from
+Git.
 
 ```
 bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application app-of-apps (platform/charts/app-of-apps)
@@ -132,7 +83,7 @@ on top. Quay's Clair scanner is disabled: it isn't used (ACS scans) and its init
 alone took 6 CPU / 28 GiB. A single node stays under the 250 pods per node limit only barely
 (~215 pods), another reason for multiple workers.
 
-**Prerequisites** (RHDP provides them outside the demo, so they aren't part of `platform/`):
+**Prerequisites** (the RHDP cluster above provides them, so they aren't part of `platform/`):
 
 | | |
 |---|---|
@@ -169,12 +120,12 @@ safe to re-run: the password of an existing installation is kept.
 The templates are already registered: the `self-service-addon` job pushes `templates/` to GitLab
 `rhdh/postgres-self-service` (plus the System `parasol-insurance` from `platform/catalog/` to
 `rhdh/platform-catalog`), and RHDH discovers them within 5 min. Every new commit re-runs the job,
-so `publish-template.sh` isn't needed here.
+so template changes reach RHDH with the next `git push`.
 
 **What's in `platform/`:** the charts are forked from
 [`ocp-app-platform-demo-helm`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-helm) tag
 `v1.4.5` and [`…-developer-hub-config`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-developer-hub-config)
-(`3c0f874`), the versions the RHDP demo runs, and trimmed down to what the two golden paths need:
+(`3c0f874`) and trimmed down to what the two golden paths need:
 
 - **Removed:** Dev Spaces, OpenVSX, image puller, Jira stub, Lightspeed/MCP, orchestrator,
   Serverless, AMQ Streams, Service Mesh, web terminal, the Parasol Insurance app, infra-app-of-apps,
@@ -184,12 +135,11 @@ so `publish-template.sh` isn't needed here.
   Hostnames and per-service secrets (Keycloak clients, TPA/SonarQube databases, webhook token) are
   derived from them in `app-of-apps/templates/_helpers.tpl`.
 - **Smaller changes:** GitLab imports no repos and creates no Dev Spaces OAuth app. Vault no longer
-  seeds orchestrator, Kafka or LiteLLM secrets but does seed the Quarkus pipelines' webhook token
-  (same path as on RHDP). The OAuth chart no longer expects RHDP's `htpasswd` secret
-  (`extraIdentityProviders`). Images from the internal registry (`openshift/cli`,
+  seeds orchestrator, Kafka or LiteLLM secrets but does seed the Quarkus pipelines' webhook token.
+  The OAuth chart no longer expects an `htpasswd` secret (`extraIdentityProviders`). Images from the internal registry (`openshift/cli`,
   `openshift/postgresql`) are replaced with their `registry.redhat.io` equivalents, also in the
   Quarkus template, because the internal registry has no storage on many fresh clusters.
-- **Newer operators than the RHDP demo** (found on OCP 4.22): Trusted Artifact Signer 1.5 needs
+- **Newer operators than upstream** (found on OCP 4.22): Trusted Artifact Signer 1.5 needs
   the `v1` Securesign and no longer runs a `cli-server`, so the cosign keygen job and the Quarkus
   pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2`; ACS 5.0 serves roxctl only as
   `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
@@ -197,17 +147,22 @@ so `publish-template.sh` isn't needed here.
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
   it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
   (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
-- **Not there on a fresh cluster:** the Quarkus component's **Open in Dev Spaces** link leads
-  nowhere and it has no Jira card. Both stay in the template, so it still works on RHDP.
+- **Leftovers from upstream:** the Quarkus component still has an **Open in Dev Spaces** link and
+  a `jira/project-key` annotation, but Dev Spaces and Jira aren't installed (see `TODO.md`).
 
 ## Demo flow
 
 Use two browser windows: a **private window as `pe1`** (platform engineer) and a **normal window
 as `dev1`** (developer).
 
-0. **`pe1` publishes the golden paths** (private window): register the templates
-   ([Option A](#option-a-on-the-rhdp-base-demo-5-min); already done on Option B). Show the template
-   repo in GitLab: the platform team owns it and versions it in Git.
+0. **`pe1` shows the golden paths** (private window): the template repo
+   `rhdh/postgres-self-service` in GitLab, owned and versioned by the platform team. To show how a
+   template gets into the portal: **Create → Import an existing Git repository**, paste
+   `https://gitlab-gitlab.<apps-domain>/rhdh/postgres-self-service/-/blob/main/catalog-info.yaml`
+   → **Analyze**. The templates are already registered, so the wizard offers **Refresh**.
+   The private window keeps the `pe1` session separate from `dev1`.
+
+   ![pe1: Import an existing Git repository](images/pe1-import-template.png)
 1. **`dev1` orders a database** ([golden path 1](#golden-path-1-order-postgresql-database)):
    self-service with guardrails instead of tickets.
 2. **`dev1` creates a new service** ([golden path 2](#golden-path-2-create-quarkus-rest-application))
@@ -319,10 +274,11 @@ env:
 ## Golden path 2: Create Quarkus REST Application
 
 A developer creates a **new** Quarkus REST service with its own repositories, the secured Parasol
-pipeline and three environments. It reuses the push pipeline of **"Onboarding features on Parasol
-Insurance application"** (template `parasol-insurance-secured-dev`) and the promote pipelines of
-`parasol/parasol-insurance-secured-manifests`. The difference: it creates a new app and new repos
-instead of a feature branch.
+pipeline and three environments. The pipelines are derived from the upstream Parasol Insurance
+secured pipelines ([`…-rhdh-templates`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-rhdh-templates)):
+the push pipeline of "Onboarding features on Parasol Insurance application" and the promote
+pipelines of `parasol-insurance-secured-manifests`. The difference: this template creates a new app
+and new repos instead of a feature branch.
 
 ```
 Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus app, catalog-info, TechDocs, devfile)
@@ -358,11 +314,10 @@ repo. Its webhook to Argo CD makes them sync right away instead of after the ~3 
 Images go to `quay.<apps-domain>/parasol/<name>`; push-to-create makes them public, so the
 **Image Registry** tab shows them.
 
-The catalog Component `<name>` has the same tabs as the onboarding template's component: Argo CD
+The catalog Component `<name>` has these tabs: Argo CD
 (all four apps via `argocd/app-selector`), Kubernetes/Topology (dev, preprod and prod via the
 `backstage.io/kubernetes-id` label), CI (Tekton runs incl. ACS/Conforma/SBOM results), Image
-Registry (Quay), SonarQube, GitLab, Jira (`PARASOL`, stub), Docs, plus links to Dev Spaces, the
-GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
+Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 
 ### Demo script
 
@@ -392,11 +347,10 @@ GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 | Path | Content |
 |---|---|
 | `templates/` | Catalog Location plus the RHDH templates `postgres-database` (skeleton = the GitOps repo of each DB) and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
-| `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`; for the Quarkus app `test-app`, `promote-app`, `cleanup-app`; shared `lib.sh` |
-| `prerequisites/operator/` | Option A: CloudNativePG Subscription |
-| `platform/bootstrap/` | Option B: GitOps operator, Argo CD settings, root Application, `bootstrap.sh` |
-| `platform/charts/` | Option B: root chart `app-of-apps` and one chart per component, incl. `self-service-addon` (CloudNativePG + template publishing) |
-| `platform/catalog/` | Option B: System `parasol-insurance` (on RHDP it comes from the demo's templates repo) |
+| `scripts/` | `test-order`, `verify-db`, `cleanup`; for the Quarkus app `test-app`, `promote-app`, `cleanup-app`; `publish-template` for trying template changes; shared `lib.sh` |
+| `platform/bootstrap/` | GitOps operator, Argo CD settings, root Application, `bootstrap.sh` |
+| `platform/charts/` | Root chart `app-of-apps` and one chart per component, incl. `self-service-addon` (CloudNativePG + template publishing) |
+| `platform/catalog/` | System `parasol-insurance` used in the demo scripts |
 | `images/` | Screenshots used in this README |
 
 ## Design decisions
@@ -404,7 +358,7 @@ GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 - **Golden paths, owned by the platform team.** Both templates live in one Git repo the platform
   team versions; RHDH discovers them from GitLab. Developers get guardrails (sizes, versions,
   pipelines, environments) instead of tickets.
-- **GitOps for everything.** The platform (Option B), every database and every app are Argo CD
+- **GitOps for everything.** The platform, every database and every app are Argo CD
   Applications synced from Git with self-heal. Promotions are Git commits.
 - **CloudNativePG**: one simple `Cluster` resource, generates a Secret with `uri`/`jdbc-uri`, no
   license, built-in Argo CD health check. A certified partner operator, **not a Red Hat supported
@@ -412,35 +366,34 @@ GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 - **Single-instance databases, own namespace `<name>-db`, no approval.** The demo is about the
   portal, not HA. A database is ready ~2 min after ordering.
 - **One public GitLab repo per database**, synced by the `rhdh-gitops` Argo CD instance (bootstrap app →
-  child app). Same pattern as the demo's `quarkus-rest-api` template; public because `rhdh-gitops`
-  has no GitLab credentials.
-- **Quarkus template: pipelines live in the dev namespace**, as in the onboarding template, so
+  child app). Public because `rhdh-gitops` has no GitLab credentials.
+- **Quarkus template: pipelines live in the dev namespace**, so
   exactly three namespaces exist per app. Promotions are commits to the GitOps repo (no merge
   request): the tag or release is the approval. The promote pipelines don't rebuild for prod: the
   release promotes the image the tag build pushed and Chains signed.
-- **Additive on RHDP (Option A).** The base demo is GitOps-managed with self-heal, so nothing it owns
-  (RHDH config, ArgoCD CRs) is changed. The templates are registered from their own GitLab repo.
-- **Same versions as RHDP (Option B).** `platform/` is forked from the base demo's charts, so both
-  options behave the same and upstream fixes can be carried over.
+- **Forked from upstream charts.** `platform/` is forked from the `redhat-ads-tech` demo charts and
+  trimmed, so upstream fixes can be carried over.
 
 ## Good to know
 
 - **No hard-coded cluster values.** The scripts detect the apps domain and GitLab host at run time.
-- **Credentials:** no tokens are created or stored. The scripts read the demo's own GitLab root token
+- **Credentials:** the scripts create or store no tokens. They read the platform's GitLab root token
   (`gitlab/root-user-personal-token`) and RHDH API token (`rhdh/backend-secret`) at run time.
   Override them with `GITLAB_TOKEN` / `RHDH_TOKEN`.
 - **Don't reuse a name you just deleted.** Deleting a database removes its data, but the namespace
   stays `Terminating` for 15+ min (OLM and the Pipelines operator keep copying objects into it).
 - **Maintaining the templates:** cluster-specific values use the `{{ gitlab_host }}`,
   `{{ rhdh_gitops_namespace }}` and `{{ cluster_subdomain }}` placeholders **only in `template.yaml`**
-  and are passed into the skeleton as `values.*`; `publish-template.sh` fails if any are left
-  unreplaced. `publish:gitlab` in RHDH 1.9 rejects a `description` input. After changing the
-  skeleton's Nunjucks logic, re-publish and run `test-order.sh` with different sizes/options.
+  and are passed into the skeleton as `values.*`. The publishing job replaces them when it pushes
+  to GitLab. `publish-template.sh` does the same from your working copy, without a commit, and fails
+  if any are left unreplaced; the next job run overwrites it again. `publish:gitlab` in RHDH 1.9
+  rejects a `description` input. After changing the skeleton's Nunjucks logic, re-publish and run
+  `test-order.sh` with different sizes/options.
 - **Quarkus template, Conforma timing:** Tekton Chains attests every TaskRun right away, but the
   PipelineRun only after it finishes, and Conforma needs the PipelineRun attestation. The task
   `wait-for-signed-build` therefore waits for `chains.tekton.dev/signed=true` on the tag-promote run
   before validating. Waiting for "an attestation" alone lost the race when a release created its tag.
-- **Quarkus template, shared secrets:** the pipelines use the same Vault entries as Parasol Insurance
-  secured (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, cosign key, webhook
+- **Quarkus template, shared secrets:** the pipelines use the Vault entries seeded by the platform
+  (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, cosign key, webhook
   secret). `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
   a re-created app with the same name just pushes new tags.

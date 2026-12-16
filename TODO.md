@@ -32,12 +32,28 @@ Places to change:
 
 Migration on existing clusters:
 
-- RHDP (Option A): the old GitLab repo and its catalog location stay behind. Run
-  `./scripts/cleanup.sh --template` **before** switching to the new names, then publish again.
-- Fresh cluster (Option B): Argo CD prunes the old `self-service-addon` app; delete the old
-  namespace and the GitLab repo `rhdh/postgres-self-service` by hand (it still holds the templates,
-  so RHDH would list them twice).
+- Argo CD prunes the old `self-service-addon` app; delete the old namespace and the GitLab repo
+  `rhdh/postgres-self-service` by hand (or `./scripts/cleanup.sh --template` before switching). It
+  still holds the templates, so RHDH would list them twice.
 - Databases ordered before the rename keep the old `part-of` label (it's only informational).
 
-Test on both options afterwards: publish, `test-order.sh`, `verify-db.sh`, `test-app.sh`,
-`promote-app.sh` (tag and release), `cleanup*.sh`.
+Test afterwards on a fresh cluster: template publishing, `test-order.sh`, `verify-db.sh`,
+`test-app.sh`, `promote-app.sh` (tag and release), `cleanup*.sh`.
+
+## Remove what only served the OpenShift Advanced App Platform Demo
+
+The demo no longer runs on top of the RHDP "OpenShift Advanced App Platform Demo", only on a
+fresh cluster via `platform/`. The docs are updated; this code is still there:
+
+- [ ] `prerequisites/operator/`: CloudNativePG Subscription for the RHDP demo (on a fresh cluster
+      the `self-service-addon` chart installs the operator). Delete.
+- [ ] `scripts/check-environment.sh`: checks that the RHDP base demo is in place. Delete, or turn
+      into a health check for the `platform/` install (no other script uses it).
+- [ ] `scripts/publish-template.sh`: only needed where no publishing job runs. Keep as a dev aid
+      for trying template changes without a commit, or delete (`--register` is RHDP-only).
+- [ ] `templates/quarkus-app/source/catalog-info.yaml`: the **Open in Dev Spaces** link and the
+      `jira/project-key: PARASOL` annotation lead nowhere, Dev Spaces and Jira aren't installed.
+      Remove them (and the devfile, if nothing else uses it), or add Dev Spaces to `platform/`.
+- [ ] Comments that mention RHDP or the base demo, e.g. in `scripts/lib.sh` ("showroom add-on")
+      and `platform/charts/`.
+
