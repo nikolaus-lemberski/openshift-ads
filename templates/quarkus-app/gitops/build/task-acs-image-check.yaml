@@ -50,8 +50,8 @@ spec:
         #!/usr/bin/env bash
         set -uo pipefail
 
-        curl -sk -L -H "Authorization: Bearer ${ROX_API_TOKEN}" \
-          "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux" \
+        curl -sk -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
+          "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux-amd64" \
           --output /tmp/roxctl
         chmod +x /tmp/roxctl
 
