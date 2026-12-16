@@ -58,6 +58,7 @@ spec:
         /tmp/roxctl image check \
           --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
           -e "${ROX_CENTRAL_ENDPOINT}" \
+          --retries 60 --retry-delay 20 \
           --output json \
           --image "$(params.IMAGE)" \
           > /tmp/check-output/image-check.json
