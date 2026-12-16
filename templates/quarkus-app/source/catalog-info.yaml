@@ -8,6 +8,8 @@ metadata:
     backstage.io/source-location: url:https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}/-/tree/main
     # Argo CD tab: all Applications labelled with this component (build, dev, preprod, prod)
     argocd/app-selector: backstage.io/kubernetes-id=${{ values.name }}
+    # Pin to one instance: RHDH config has two entries (main, cluster-argocd) for the same server
+    argocd/instance-name: main
     # Kubernetes / Topology / CI tabs: everything labelled with this id, in all three namespaces
     backstage.io/kubernetes-id: ${{ values.name }}
     janus-idp.io/tekton: ${{ values.name }}
