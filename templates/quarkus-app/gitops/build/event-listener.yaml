@@ -1,0 +1,101 @@
+# One webhook on the source repo (created by job-webhooks), three triggers:
+#   push to main      -> <name>-push           (build + deploy to dev)
+#   tag push          -> <name>-tag-promote    (build :<tag>, validate, promote to preprod)
+#   release created   -> <name>-release-promote (validate :<tag>, promote to prod)
+apiVersion: triggers.tekton.dev/v1beta1
+kind: EventListener
+metadata:
+  name: ${{ values.name }}-listener
+  namespace: ${{ values.namespace }}
+spec:
+  serviceAccountName: ${{ values.name }}-build
+  triggers:
+    - name: push
+      interceptors:
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook-secret
+                secretKey: token
+            - name: eventTypes
+              value:
+                - "Push Hook"
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: "body.ref == 'refs/heads/main' && body.after != '0000000000000000000000000000000000000000'"
+      bindings:
+        - ref: ${{ values.name }}-push-binding
+      template:
+        ref: ${{ values.name }}-push-template
+    - name: tag-push
+      interceptors:
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook-secret
+                secretKey: token
+            - name: eventTypes
+              value:
+                - "Tag Push Hook"
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: "body.after != '0000000000000000000000000000000000000000'"
+            - name: overlays
+              value:
+                - key: tag_name
+                  expression: "body.ref.split('/').last()"
+      bindings:
+        - ref: ${{ values.name }}-tag-binding
+      template:
+        ref: ${{ values.name }}-tag-template
+    - name: release
+      interceptors:
+        - ref:
+            name: gitlab
+            kind: ClusterInterceptor
+          params:
+            - name: secretRef
+              value:
+                secretName: gitlab-webhook-secret
+                secretKey: token
+            - name: eventTypes
+              value:
+                - "Release Hook"
+        - ref:
+            name: cel
+            kind: ClusterInterceptor
+          params:
+            - name: filter
+              value: "body.action == 'create'"
+      bindings:
+        - ref: ${{ values.name }}-release-binding
+      template:
+        ref: ${{ values.name }}-release-template
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ${{ values.name }}-listener
+  namespace: ${{ values.namespace }}
+spec:
+  host: el-${{ values.name }}.${{ values.cluster_subdomain }}
+  port:
+    targetPort: http-listener
+  to:
+    kind: Service
+    name: el-${{ values.name }}-listener
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

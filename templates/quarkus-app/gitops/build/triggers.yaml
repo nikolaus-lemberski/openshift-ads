@@ -1,0 +1,150 @@
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: ${{ values.name }}-push-binding
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-revision
+      value: $(body.after)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: ${{ values.name }}-push-template
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-revision
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: ${{ values.name }}-push-
+        namespace: ${{ values.namespace }}
+        labels:
+          backstage.io/kubernetes-id: ${{ values.name }}
+          app.kubernetes.io/name: ${{ values.name }}
+      spec:
+        pipelineRef:
+          name: ${{ values.name }}-push
+        params:
+          - name: git-revision
+            value: $(tt.params.git-revision)
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 2Gi
+          - name: basic-auth
+            secret:
+              secretName: gitlab-basic-auth
+          - name: dockerconfig
+            secret:
+              secretName: quay-push-secret
+          - name: sonar-credentials
+            secret:
+              secretName: sonarqube-credentials
+          - name: maven-cache
+            persistentVolumeClaim:
+              claimName: maven-cache
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: ${{ values.name }}-tag-binding
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-tag
+      value: $(extensions.tag_name)
+    - name: git-revision
+      value: $(body.checkout_sha)
+    - name: tagger-email
+      value: $(body.user_email)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: ${{ values.name }}-tag-template
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-tag
+    - name: git-revision
+    - name: tagger-email
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: ${{ values.name }}-tag-promote-
+        namespace: ${{ values.namespace }}
+        labels:
+          backstage.io/kubernetes-id: ${{ values.name }}
+          app.kubernetes.io/name: ${{ values.name }}
+      spec:
+        pipelineRef:
+          name: ${{ values.name }}-tag-promote
+        params:
+          - name: git-tag
+            value: $(tt.params.git-tag)
+          - name: git-revision
+            value: $(tt.params.git-revision)
+          - name: tagger-email
+            value: $(tt.params.tagger-email)
+        workspaces:
+          - name: source
+            volumeClaimTemplate:
+              spec:
+                accessModes:
+                  - ReadWriteOnce
+                resources:
+                  requests:
+                    storage: 2Gi
+          - name: basic-auth
+            secret:
+              secretName: gitlab-basic-auth
+          - name: dockerconfig
+            secret:
+              secretName: quay-push-secret
+          - name: maven-cache
+            persistentVolumeClaim:
+              claimName: maven-cache
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerBinding
+metadata:
+  name: ${{ values.name }}-release-binding
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-tag
+      value: $(body.tag)
+---
+apiVersion: triggers.tekton.dev/v1beta1
+kind: TriggerTemplate
+metadata:
+  name: ${{ values.name }}-release-template
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-tag
+  resourcetemplates:
+    - apiVersion: tekton.dev/v1
+      kind: PipelineRun
+      metadata:
+        generateName: ${{ values.name }}-release-promote-
+        namespace: ${{ values.namespace }}
+        labels:
+          backstage.io/kubernetes-id: ${{ values.name }}
+          app.kubernetes.io/name: ${{ values.name }}
+      spec:
+        pipelineRef:
+          name: ${{ values.name }}-release-promote
+        params:
+          - name: git-tag
+            value: $(tt.params.git-tag)

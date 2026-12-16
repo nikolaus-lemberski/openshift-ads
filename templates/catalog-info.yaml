@@ -3,7 +3,8 @@ apiVersion: backstage.io/v1alpha1
 kind: Location
 metadata:
   name: postgres-self-service
-  description: Self-service PostgreSQL ordering template (demo add-on)
+  description: Self-service templates (demo add-on) - PostgreSQL database, Quarkus REST application
 spec:
   targets:
     - ./postgres-database/template.yaml
+    - ./quarkus-app/template.yaml

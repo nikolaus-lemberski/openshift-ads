@@ -1,0 +1,7 @@
+environment: dev
+
+image:
+  # dev always runs the latest build of main (push pipeline restarts the deployment)
+  tag: latest
+
+replicas: 1

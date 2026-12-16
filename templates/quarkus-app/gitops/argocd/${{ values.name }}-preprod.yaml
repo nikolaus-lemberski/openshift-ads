@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ${{ values.name }}-preprod
+  namespace: ${{ values.gitops_namespace }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    backstage.io/kubernetes-id: ${{ values.name }}
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ${{ values.name }}-preprod
+  source:
+    repoURL: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops.git
+    targetRevision: main
+    path: app
+    helm:
+      valueFiles:
+        - values/values-preprod.yaml
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 20
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,7 @@
+environment: prod
+
+image:
+  # set by the promote pipeline (GitLab release); empty = not promoted yet, 0 replicas
+  tag: ""
+
+replicas: 2

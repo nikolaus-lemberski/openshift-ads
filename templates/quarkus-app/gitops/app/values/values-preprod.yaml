@@ -1,0 +1,7 @@
+environment: preprod
+
+image:
+  # set by the promote pipeline (Git tag); empty = not promoted yet, 0 replicas
+  tag: ""
+
+replicas: 1

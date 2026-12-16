@@ -1,0 +1,58 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: update-manifest
+  namespace: ${{ values.namespace }}
+spec:
+  description: >-
+    Set image.tag in app/values/values-<ENVIRONMENT>.yaml of the GitOps repository and push
+    to main. Argo CD application <name>-<ENVIRONMENT> then rolls out the new version.
+  params:
+    - name: ENVIRONMENT
+      type: string
+      description: preprod or prod
+    - name: IMAGE_TAG
+      type: string
+    - name: GITOPS_REPO
+      type: string
+      default: "${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops.git"
+  volumes:
+    - name: gitlab-token
+      secret:
+        secretName: gitlab-token
+  steps:
+    - name: commit
+      image: quay.io/agnosticd/ee-multicloud:latest
+      volumeMounts:
+        - name: gitlab-token
+          mountPath: /secrets/gitlab-token
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+        GITLAB_TOKEN=$(cat /secrets/gitlab-token/token)
+        ENVIRONMENT=$(params.ENVIRONMENT)
+        IMAGE_TAG=$(params.IMAGE_TAG)
+        VALUES="app/values/values-${ENVIRONMENT}.yaml"
+        export GIT_SSL_NO_VERIFY=true HOME=/tmp
+        git config --global user.email "tekton@${{ values.name }}.local"
+        git config --global user.name "Tekton Pipeline"
+
+        for attempt in 1 2 3 4 5; do
+          rm -rf /tmp/gitops
+          git clone -q "https://root:${GITLAB_TOKEN}@$(params.GITOPS_REPO)" /tmp/gitops
+          cd /tmp/gitops
+          sed -i -E "s|^(  tag:).*|\1 \"${IMAGE_TAG}\"|" "$VALUES"
+          if git diff --quiet; then
+            echo "${ENVIRONMENT} already runs ${IMAGE_TAG}, nothing to promote."
+            exit 0
+          fi
+          git diff
+          git commit -qam "Promote ${IMAGE_TAG} to ${ENVIRONMENT}"
+          if git push -q origin HEAD:main; then
+            echo "Promoted ${IMAGE_TAG} to ${ENVIRONMENT} ($(git rev-parse --short HEAD)). Argo CD application ${{ values.name }}-${ENVIRONMENT} will sync it."
+            exit 0
+          fi
+          echo "Push rejected (concurrent update?), retrying ($attempt)..."
+          cd / && sleep 5
+        done
+        exit 1

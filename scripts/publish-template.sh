@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 3: publish the "Order PostgreSQL Database" template to the internal GitLab
+# Phase 3: publish the "Order PostgreSQL Database" and "Create Quarkus REST Application" templates to the internal GitLab
 # (rhdh/postgres-self-service). RHDH's GitLab catalog provider discovers the
 # catalog-info.yaml there within ~5 min; --register registers it immediately via the
 # RHDH catalog API (token: RHDH_TOKEN, else the demo's backend-secret, as in the
@@ -44,4 +44,5 @@ else
   echo "    UI: private browser window, log in as pe1 -> Create -> Import an existing Git repository -> $LOCATION_URL"
   echo "    or: re-run with --register"
 fi
-echo "==> Template: https://${RHDH_HOST}/create/templates/default/postgres-database"
+echo "==> Templates: https://${RHDH_HOST}/create/templates/default/postgres-database"
+echo "               https://${RHDH_HOST}/create/templates/default/quarkus-rest-app"

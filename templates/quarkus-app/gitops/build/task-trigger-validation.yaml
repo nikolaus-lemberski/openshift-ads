@@ -1,0 +1,44 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: trigger-validation-secured
+  namespace: ${{ values.namespace }}
+spec:
+  description: >-
+    Trigger the validation pipeline by creating a PipelineRun.
+    Runs fire-and-forget so the tag-promote pipeline can finish
+    and Chains can generate its attestation.
+  params:
+    - name: IMAGE
+      type: string
+      description: Full image reference (registry/org/name@sha256:digest)
+    - name: GIT_TAG
+      type: string
+      description: The git tag being promoted
+  steps:
+    - name: trigger
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        cat <<PIPELINERUN | oc create -f -
+        apiVersion: tekton.dev/v1
+        kind: PipelineRun
+        metadata:
+          generateName: ${{ values.name }}-validate-
+          namespace: ${{ values.namespace }}
+          labels:
+            backstage.io/kubernetes-id: ${{ values.name }}
+            app.kubernetes.io/name: ${{ values.name }}
+        spec:
+          pipelineRef:
+            name: ${{ values.name }}-validate
+          params:
+            - name: image
+              value: "$(params.IMAGE)"
+            - name: git-tag
+              value: "$(params.GIT_TAG)"
+        PIPELINERUN
+
+        echo "Validation pipeline triggered"

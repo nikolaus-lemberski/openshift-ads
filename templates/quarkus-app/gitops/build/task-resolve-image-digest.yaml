@@ -1,0 +1,42 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: resolve-image-digest
+  namespace: ${{ values.namespace }}
+spec:
+  description: >-
+    Resolve <IMAGE>:<TAG> to its digest. Waits until the image exists, so a release created
+    together with a new tag can wait for the tag-promote pipeline to push the image.
+  params:
+    - name: IMAGE
+      type: string
+      description: Image repository without tag (registry/org/name)
+    - name: TAG
+      type: string
+    - name: TIMEOUT
+      type: string
+      default: "1800"
+  results:
+    - name: IMAGE_DIGEST
+      description: sha256:... digest of IMAGE:TAG
+  steps:
+    - name: resolve
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      script: |
+        #!/usr/bin/env bash
+        set -uo pipefail
+        REF="$(params.IMAGE):$(params.TAG)"
+        ELAPSED=0
+        while [ "$ELAPSED" -lt "$(params.TIMEOUT)" ]; do
+          DIGEST=$(oc image info --insecure=true "$REF" 2>/dev/null | awk '/^Digest:/{print $2}')
+          if [ -n "$DIGEST" ]; then
+            echo "$REF -> $DIGEST"
+            echo -n "$DIGEST" > $(results.IMAGE_DIGEST.path)
+            exit 0
+          fi
+          echo "$REF not found yet (${ELAPSED}s) - is the tag-promote pipeline still running? Retrying in 15s..."
+          sleep 15
+          ELAPSED=$((ELAPSED + 15))
+        done
+        echo "ERROR: $REF not found after $(params.TIMEOUT)s. Push the tag first (tag-promote pipeline builds the image)." >&2
+        exit 1

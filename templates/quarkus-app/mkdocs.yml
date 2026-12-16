@@ -1,0 +1,5 @@
+site_name: Create Quarkus REST Application
+nav:
+  - Home: index.md
+plugins:
+  - techdocs-core

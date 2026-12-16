@@ -1,0 +1,5 @@
+apiVersion: v2
+name: ${{ values.name }}
+description: ${{ values.name }} deployment (one Argo CD application per environment)
+type: application
+version: 0.1.0

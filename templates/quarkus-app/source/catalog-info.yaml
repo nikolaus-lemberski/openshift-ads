@@ -1,0 +1,46 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ${{ values.name }}
+  description: ${{ values.description }}
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/source-location: url:https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}/-/tree/main
+    # Argo CD tab: all Applications labelled with this component (build, dev, preprod, prod)
+    argocd/app-selector: backstage.io/kubernetes-id=${{ values.name }}
+    # Kubernetes / Topology / CI tabs: everything labelled with this id, in all three namespaces
+    backstage.io/kubernetes-id: ${{ values.name }}
+    janus-idp.io/tekton: ${{ values.name }}
+    gitlab.com/instance: ${{ values.gitlab_host }}
+    gitlab.com/project-slug: ${{ values.gitlabGroup }}/${{ values.name }}
+    jira/project-key: PARASOL
+    quay.io/repository-slug: ${{ values.image_organization }}/${{ values.name }}
+    sonarqube.org/project-key: ${{ values.name }}
+  tags:
+    - quarkus
+    - java
+    - rest
+  links:
+    - url: https://devspaces.${{ values.cluster_subdomain }}/#https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}
+      title: Open in Dev Spaces
+      icon: catalog
+      type: devspaces
+    - url: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops
+      title: GitOps repository
+      icon: github
+    - url: https://${{ values.name }}-dev.${{ values.cluster_subdomain }}
+      title: App (dev)
+      icon: dashboard
+    - url: https://${{ values.name }}-preprod.${{ values.cluster_subdomain }}
+      title: App (preprod)
+      icon: dashboard
+    - url: https://${{ values.name }}-prod.${{ values.cluster_subdomain }}
+      title: App (prod)
+      icon: dashboard
+spec:
+  type: service
+  lifecycle: experimental
+  owner: ${{ values.owner }}
+{%- if values.system %}
+  system: ${{ values.system }}
+{%- endif %}

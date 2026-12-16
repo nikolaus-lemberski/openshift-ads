@@ -1,7 +1,9 @@
 # Self-Service PostgreSQL for Red Hat Developer Hub
 
 A demo add-on for the **OpenShift Advanced App Platform Demo**. A developer orders a
-PostgreSQL database through a form in Red Hat Developer Hub (RHDH). The software template
+PostgreSQL database through a form in Red Hat Developer Hub (RHDH). A
+[second template](#second-template-create-quarkus-rest-application) creates a new Quarkus REST app
+with pipelines and dev/preprod/prod environments. The software template
 creates a GitOps repo in the demo's internal GitLab, and Argo CD provisions the database with
 the CloudNativePG operator. No ticket, no manual step, no credentials in Git.
 
@@ -150,13 +152,70 @@ env:
     valueFrom: { secretKeyRef: { name: <name>-app, key: jdbc-uri } }
 ```
 
+## Second template: Create Quarkus REST Application
+
+A developer creates a **new** Quarkus REST service with its own repositories, the secured Parasol
+pipeline and three environments. It reuses the push pipeline of **"Onboarding features on Parasol
+Insurance application"** (template `parasol-insurance-secured-dev`) and the promote pipelines of
+`parasol/parasol-insurance-secured-manifests`. The difference: it creates a new app and new repos
+instead of a feature branch.
+
+```
+Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus app, catalog-info, TechDocs, devfile)
+                        └─► GitLab <group>/<name>-gitops   (argocd/, build/, app/)
+                        └─► Argo CD <name>-bootstrap ──► <name>-build   → namespace <name>-dev (Tekton)
+                                                     ├─► <name>-dev     → namespace <name>-dev
+                                                     ├─► <name>-preprod → namespace <name>-preprod
+                                                     └─► <name>-prod    → namespace <name>-prod
+```
+
+| Git event (source repo) | Pipeline in `<name>-dev` | Result |
+|---|---|---|
+| push to `main` (and once right after creation) | `<name>-push`: clone, Maven build + tests, SonarQube, buildah `:latest`, ACS scan + check, SBOM → TPA, rollout restart | **dev** runs the new build |
+| push tag `v1.0.0` | `<name>-tag-promote`: build `:v1.0.0`, ACS, SBOM → TPA, then starts `<name>-validate`: wait until Chains has signed the tag build, Conforma, commit tag to `app/values/values-preprod.yaml` | Argo CD rolls out **preprod** |
+| GitLab release for `v1.0.0` | `<name>-release-promote`: resolve `:v1.0.0` digest and wait for the signed tag build (a release created together with a new tag waits for its build), Conforma, commit tag to `app/values/values-prod.yaml` | Argo CD rolls out **prod** (2 replicas) |
+
+Preprod and prod run 0 replicas until their first promotion. Promotions are commits to the GitOps
+repo. Its webhook to Argo CD makes them sync right away instead of after the ~3 min polling interval.
+Images go to `quay.<apps-domain>/parasol/<name>`; push-to-create makes them public, so the
+**Image Registry** tab shows them.
+
+The catalog Component `<name>` has the same tabs as the onboarding template's component: Argo CD
+(all four apps via `argocd/app-selector`), Kubernetes/Topology (dev, preprod and prod via the
+`backstage.io/kubernetes-id` label), CI (Tekton runs incl. ACS/Conforma/SBOM results), Image
+Registry (Quay), SonarQube, GitLab, Jira (`PARASOL`, stub), Docs, plus links to Dev Spaces, the
+GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
+
+### Demo script (Quarkus app)
+
+1. `dev1`: **Create… → Create Quarkus REST Application**, name `claims-api`, owner `devteam1`,
+   system `parasol-insurance`, group `parasol` → **Create** (~10 s).
+2. **Open in catalog → CI**: the first push pipeline is already running (~5-8 min). Meanwhile:
+   **Argo CD** tab (4 apps), source and GitOps repos in GitLab.
+3. Dev is up: open **App (dev)** from the links (environment `dev`, version `latest`).
+   **Image Registry** tab shows `latest`.
+4. Promote to preprod: in GitLab **Code → Tags → New tag** `v1.0.0` (or `git tag` + push).
+   CI shows `tag-promote`, then `validate`. The GitOps repo gets a commit "Promote v1.0.0 to
+   preprod" and **App (preprod)** shows `v1.0.0` (~8 min in total).
+5. Promote to prod: **Deploy → Releases → New release** for tag `v1.0.0`. `release-promote` (~2 min)
+   → **App (prod)** shows `v1.0.0`.
+
+### Rehearse and clean up
+
+```bash
+./scripts/test-app.sh claims-api                      # create via API, no UI login
+./scripts/promote-app.sh claims-api v1.0.0            # tag     -> preprod
+./scripts/promote-app.sh claims-api v1.0.0 --release  # release -> prod
+./scripts/cleanup-app.sh claims-api                   # apps, namespaces, repos, catalog entry
+```
+
 ## Repository layout
 
 | Path | Content |
 |---|---|
 | `prerequisites/operator/` | CloudNativePG Subscription |
-| `templates/` | RHDH template `postgres-database`: form, skeleton (= the GitOps repo of each DB) and catalog Location |
-| `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`, shared `lib.sh` |
+| `templates/` | Catalog Location plus the RHDH templates `postgres-database` (skeleton = the GitOps repo of each DB) and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
+| `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`; for the Quarkus app `test-app`, `promote-app`, `cleanup-app`; shared `lib.sh` |
 | `images/` | Screenshots used in this README |
 
 ## Design decisions
@@ -169,6 +228,10 @@ env:
 - **One public GitLab repo per database**, synced by the `rhdh-gitops` Argo CD instance (bootstrap app →
   child app). Same pattern as the demo's `quarkus-rest-api` template; public because `rhdh-gitops`
   has no GitLab credentials.
+- **Quarkus template: pipelines live in the dev namespace**, as in the onboarding template, so
+  exactly three namespaces exist per app. Promotions are commits to the GitOps repo (no merge
+  request): the tag or release is the approval. The promote pipelines don't rebuild for prod: the
+  release promotes the image the tag build pushed and Chains signed.
 - **Additive only.** The base demo is GitOps-managed with self-heal, so nothing it owns (RHDH config,
   ArgoCD CRs) is changed. The template is registered from its own GitLab repo.
 
@@ -185,3 +248,11 @@ env:
   and are passed into the skeleton as `values.*`; `publish-template.sh` fails if any are left
   unreplaced. `publish:gitlab` in RHDH 1.9 rejects a `description` input. After changing the
   skeleton's Nunjucks logic, re-publish and run `test-order.sh` with different sizes/options.
+- **Quarkus template, Conforma timing:** Tekton Chains attests every TaskRun right away, but the
+  PipelineRun only after it finishes, and Conforma needs the PipelineRun attestation. The task
+  `wait-for-signed-build` therefore waits for `chains.tekton.dev/signed=true` on the tag-promote run
+  before validating. Waiting for "an attestation" alone lost the race when a release created its tag.
+- **Quarkus template, shared secrets:** the pipelines use the same Vault entries as Parasol Insurance
+  secured (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, cosign key, webhook
+  secret). `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
+  a re-created app with the same name just pushes new tags.

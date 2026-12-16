@@ -1,0 +1,49 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: wait-for-signed-build
+  namespace: ${{ values.namespace }}
+spec:
+  description: >-
+    Wait until the tag-promote PipelineRun that built GIT_TAG has finished and Tekton Chains has
+    signed it. Chains attests each TaskRun right away but the PipelineRun only at the end, and
+    Conforma needs the PipelineRun attestation - so checking for "any" attestation is not enough.
+  params:
+    - name: PIPELINE
+      type: string
+      description: Name of the pipeline that builds tagged images
+    - name: GIT_TAG
+      type: string
+    - name: TIMEOUT
+      type: string
+      default: "1800"
+  steps:
+    - name: wait
+      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      script: |
+        #!/usr/bin/env bash
+        set -uo pipefail
+        ELAPSED=0
+        while [ "$ELAPSED" -lt "$(params.TIMEOUT)" ]; do
+          # name tag status signed - one line per PipelineRun of the build pipeline
+          RUNS=$(oc get pipelinerun -l tekton.dev/pipeline=$(params.PIPELINE) -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.spec.params[?(@.name=="git-tag")].value}{" "}{.status.conditions[0].status}{" "}{.metadata.annotations.chains\.tekton\.dev/signed}{"\n"}{end}' \
+                 | awk -v t="$(params.GIT_TAG)" '$2 == t')
+          if [ -z "$RUNS" ]; then
+            echo "No $(params.PIPELINE) run for tag $(params.GIT_TAG) in this namespace (pruned or built elsewhere) - continuing."
+            exit 0
+          fi
+          echo "$RUNS"
+          if echo "$RUNS" | awk '$3 == "True" && $4 == "true"' | grep -q .; then
+            echo "Build of $(params.GIT_TAG) finished and signed by Tekton Chains."
+            exit 0
+          fi
+          if ! echo "$RUNS" | awk '$3 != "False"' | grep -q .; then
+            echo "ERROR: every $(params.PIPELINE) run for $(params.GIT_TAG) failed." >&2
+            exit 1
+          fi
+          echo "Waiting for the build to finish and be signed (${ELAPSED}s)..."
+          sleep 10
+          ELAPSED=$((ELAPSED + 10))
+        done
+        echo "ERROR: timed out after $(params.TIMEOUT)s" >&2
+        exit 1

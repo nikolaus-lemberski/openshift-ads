@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    app.kubernetes.io/name: ${{ values.name }}
+    app.kubernetes.io/part-of: ${{ values.name }}-{{ .Values.environment }}
+    app.kubernetes.io/version: {{ .Values.image.tag | default "none" | quote }}
+    app.openshift.io/runtime: quarkus
+    backstage.io/kubernetes-id: ${{ values.name }}
+  annotations:
+    app.openshift.io/vcs-uri: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}
+spec:
+  # Not promoted yet (no tag) -> keep the environment empty instead of failing image pulls
+  replicas: {{ if .Values.image.tag }}{{ .Values.replicas }}{{ else }}0{{ end }}
+  selector:
+    matchLabels:
+      app: ${{ values.name }}
+  template:
+    metadata:
+      labels:
+        app: ${{ values.name }}
+        app.kubernetes.io/name: ${{ values.name }}
+        app.kubernetes.io/part-of: ${{ values.name }}-{{ .Values.environment }}
+        backstage.io/kubernetes-id: ${{ values.name }}
+    spec:
+      containers:
+        - name: ${{ values.name }}
+          image: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:{{ .Values.image.tag | default "latest" }}"
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          env:
+            - name: APP_VERSION
+              value: {{ .Values.image.tag | default "none" | quote }}
+            - name: APP_ENVIRONMENT
+              value: {{ .Values.environment | quote }}
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          readinessProbe:
+            httpGet:
+              path: /q/health/ready
+              port: 8080
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /q/health/live
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 6

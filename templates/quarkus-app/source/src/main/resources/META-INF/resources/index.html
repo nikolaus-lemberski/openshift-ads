@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>${{ values.name }}</title>
+  <style>
+    body { font-family: "Red Hat Text", Helvetica, Arial, sans-serif; margin: 3rem; color: #151515; }
+    .card { border: 1px solid #d2d2d2; border-radius: 8px; padding: 1.5rem 2rem; max-width: 32rem; }
+    dt { font-weight: bold; margin-top: .75rem; }
+    dd { margin: 0; font-family: monospace; font-size: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>${{ values.name }}</h1>
+    <dl>
+      <dt>Environment</dt><dd id="environment">…</dd>
+      <dt>Version</dt><dd id="version">…</dd>
+    </dl>
+    <p><a href="/q/swagger-ui">Swagger UI</a> · <a href="/api/hello">/api/hello</a> · <a href="/q/health">/q/health</a></p>
+  </div>
+  <script>
+    fetch('/api/info').then(r => r.json()).then(i => {
+      document.getElementById('environment').textContent = i.environment;
+      document.getElementById('version').textContent = i.version;
+    });
+  </script>
+</body>
+</html>

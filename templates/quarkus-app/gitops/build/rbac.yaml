@@ -1,0 +1,34 @@
+# Same as the onboarding template: SA for triggers + setup jobs. PipelineRuns use the
+# operator-managed "pipeline" SA (Tekton Chains signs with it, see job-link-quay-push-secret).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ${{ values.name }}-build
+  namespace: ${{ values.namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ${{ values.name }}-build-edit
+  namespace: ${{ values.namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: ${{ values.name }}-build
+    namespace: ${{ values.namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ${{ values.name }}-build-triggers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: openshift-pipelines-clusterinterceptors
+subjects:
+  - kind: ServiceAccount
+    name: ${{ values.name }}-build
+    namespace: ${{ values.namespace }}

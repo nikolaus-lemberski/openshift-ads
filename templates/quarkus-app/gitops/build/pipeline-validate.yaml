@@ -1,0 +1,49 @@
+# Started by the tag-promote pipeline (trigger-validation task) once the tagged image is built,
+# so that Tekton Chains can sign the tag-promote run first. Promotes the tag to preprod.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ${{ values.name }}-validate
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: image
+      type: string
+      description: Image by digest (registry/org/name@sha256:...)
+    - name: git-tag
+      type: string
+  tasks:
+    - name: wait-for-signed-build
+      taskRef:
+        name: wait-for-signed-build
+      params:
+        - name: PIPELINE
+          value: ${{ values.name }}-tag-promote
+        - name: GIT_TAG
+          value: $(params.git-tag)
+    - name: wait-for-attestation
+      runAfter:
+        - wait-for-signed-build
+      taskRef:
+        name: wait-for-attestation-secured
+      params:
+        - name: IMAGE
+          value: $(params.image)
+    - name: conforma-validate
+      runAfter:
+        - wait-for-attestation
+      taskRef:
+        name: conforma-validate-secured
+      params:
+        - name: IMAGE
+          value: $(params.image)
+    - name: promote-to-preprod
+      runAfter:
+        - conforma-validate
+      taskRef:
+        name: update-manifest
+      params:
+        - name: ENVIRONMENT
+          value: preprod
+        - name: IMAGE_TAG
+          value: $(params.git-tag)

@@ -1,0 +1,175 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: quarkus-rest-app
+  title: Create Quarkus REST Application
+  description: >-
+    New Quarkus REST service with its own source and GitOps repositories, the secured
+    Parasol pipeline (SonarQube, ACS, SBOM/TPA, signing) and three environments.
+    Push to main deploys to dev, a Git tag promotes to preprod, a GitLab release to prod.
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+  tags:
+    - quarkus
+    - java
+    - rest
+    - gitops
+    - tekton
+spec:
+  owner: rhdh
+  type: service
+
+  parameters:
+    - title: Application
+      required:
+        - name
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: >-
+            Lowercase letters, digits and hyphens, max. 20 characters. Used for the repositories,
+            the image and the namespaces <name>-dev, <name>-preprod and <name>-prod.
+          pattern: '^[a-z]([a-z0-9-]{0,18}[a-z0-9])?$'
+          ui:autofocus: true
+          ui:help: 'Example: claims-api'
+        description:
+          title: Description
+          type: string
+          default: A Quarkus REST service
+        owner:
+          title: Owner
+          type: string
+          description: Team that owns the application
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Group
+        system:
+          title: System
+          type: string
+          description: Optional - the application system this service belongs to
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: System
+
+    - title: Repository
+      required:
+        - gitlabGroup
+      properties:
+        gitlabGroup:
+          title: GitLab group
+          type: string
+          description: Where the repositories "<name>" (source) and "<name>-gitops" are created
+          default: parasol
+          enum: [parasol, devteam1]
+
+  # {{ placeholders }} are replaced with cluster-specific values by
+  # scripts/publish-template.sh (same convention as the demo's own templates).
+  steps:
+    - id: fetch-source
+      name: Generate Quarkus application
+      action: fetch:template
+      input:
+        url: ./source
+        targetPath: ./source
+        copyWithoutTemplating:
+          - mvnw
+          - mvnw.cmd
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          system: ${{ parameters.system }}
+          gitlabGroup: ${{ parameters.gitlabGroup }}
+          namespace: ${{ parameters.name }}-dev
+          dev_email: ${{ user.entity.spec.profile.email or 'dev@parasol.local' }}
+          image_host: quay.{{ cluster_subdomain }}
+          image_organization: parasol
+          gitlab_host: {{ gitlab_host }}
+          gitops_namespace: {{ rhdh_gitops_namespace }}
+          cluster_subdomain: {{ cluster_subdomain }}
+
+    - id: fetch-gitops
+      name: Generate GitOps manifests and pipelines
+      action: fetch:template
+      input:
+        url: ./gitops
+        targetPath: ./gitops
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          system: ${{ parameters.system }}
+          gitlabGroup: ${{ parameters.gitlabGroup }}
+          namespace: ${{ parameters.name }}-dev
+          dev_email: ${{ user.entity.spec.profile.email or 'dev@parasol.local' }}
+          image_host: quay.{{ cluster_subdomain }}
+          image_organization: parasol
+          gitlab_host: {{ gitlab_host }}
+          gitops_namespace: {{ rhdh_gitops_namespace }}
+          cluster_subdomain: {{ cluster_subdomain }}
+
+    - id: publish-source
+      name: Create source repository
+      action: publish:gitlab
+      input:
+        repoUrl: {{ gitlab_host }}?owner=${{ parameters.gitlabGroup }}&repo=${{ parameters.name }}
+        sourcePath: ./source
+        defaultBranch: main
+        repoVisibility: public
+
+    - id: publish-gitops
+      name: Create GitOps repository
+      action: publish:gitlab
+      input:
+        repoUrl: {{ gitlab_host }}?owner=${{ parameters.gitlabGroup }}&repo=${{ parameters.name }}-gitops
+        sourcePath: ./gitops
+        defaultBranch: main
+        repoVisibility: public
+
+    - id: argocd
+      name: Create Argo CD applications
+      action: argocd:create-resources
+      input:
+        appName: ${{ parameters.name }}-bootstrap
+        argoInstance: main
+        namespace: {{ rhdh_gitops_namespace }}
+        repoUrl: ${{ steps['publish-gitops'].output.remoteUrl }}.git
+        path: argocd
+
+    - id: register
+      name: Register in catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps['publish-source'].output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  output:
+    links:
+      - title: Open in catalog
+        icon: catalog
+        entityRef: ${{ steps['register'].output.entityRef }}
+      - title: Source repository
+        icon: github
+        url: ${{ steps['publish-source'].output.remoteUrl }}
+      - title: GitOps repository
+        icon: github
+        url: ${{ steps['publish-gitops'].output.remoteUrl }}
+      - title: Argo CD applications
+        icon: dashboard
+        url: https://rhdh-gitops-server-{{ rhdh_gitops_namespace }}.{{ cluster_subdomain }}/applications?labels=backstage.io%252Fkubernetes-id%253D${{ parameters.name }}
+    text:
+      - title: What happens next
+        content: |
+          Argo CD creates the namespaces `${{ parameters.name }}-dev`, `-preprod` and `-prod` and the
+          pipelines (about 1 minute). The first build of `main` starts automatically and deploys to
+          **dev** in about 5 minutes - follow it in the **CI** tab of the catalog entity.
+
+          | To deploy to | Do this in the source repository |
+          |---|---|
+          | dev | push to `main` |
+          | preprod | push a tag: `git tag v1.0.0 && git push origin v1.0.0` |
+          | prod | create a GitLab release for that tag (Deploy → Releases → New release) |

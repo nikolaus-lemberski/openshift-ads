@@ -1,0 +1,18 @@
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: ${{ values.name }}
+  labels:
+    app: ${{ values.name }}
+    app.kubernetes.io/part-of: ${{ values.name }}-{{ .Values.environment }}
+    backstage.io/kubernetes-id: ${{ values.name }}
+spec:
+  host: ${{ values.name }}-{{ .Values.environment }}.${{ values.cluster_subdomain }}
+  to:
+    kind: Service
+    name: ${{ values.name }}
+  port:
+    targetPort: http
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

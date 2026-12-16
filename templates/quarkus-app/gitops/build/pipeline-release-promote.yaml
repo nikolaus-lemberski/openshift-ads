@@ -1,0 +1,56 @@
+# Started by a GitLab "Release Hook" (release created for a tag). Promotes the image that the
+# tag-promote pipeline built and Tekton Chains signed for that tag to prod - no rebuild.
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: ${{ values.name }}-release-promote
+  namespace: ${{ values.namespace }}
+spec:
+  params:
+    - name: git-tag
+      type: string
+  tasks:
+    - name: resolve-image
+      taskRef:
+        name: resolve-image-digest
+      params:
+        - name: IMAGE
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}"
+        - name: TAG
+          value: $(params.git-tag)
+    - name: wait-for-signed-build
+      runAfter:
+        - resolve-image
+      taskRef:
+        name: wait-for-signed-build
+      params:
+        - name: PIPELINE
+          value: ${{ values.name }}-tag-promote
+        - name: GIT_TAG
+          value: $(params.git-tag)
+    - name: wait-for-attestation
+      runAfter:
+        - wait-for-signed-build
+      taskRef:
+        name: wait-for-attestation-secured
+      params:
+        - name: IMAGE
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.resolve-image.results.IMAGE_DIGEST)"
+    - name: conforma-validate
+      runAfter:
+        - wait-for-attestation
+      taskRef:
+        name: conforma-validate-secured
+      params:
+        - name: IMAGE
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.resolve-image.results.IMAGE_DIGEST)"
+    - name: promote-to-prod
+      runAfter:
+        - conforma-validate
+      taskRef:
+        name: update-manifest
+      params:
+        - name: ENVIRONMENT
+          value: prod
+        - name: IMAGE_TAG
+          value: $(params.git-tag)

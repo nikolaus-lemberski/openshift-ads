@@ -1,0 +1,5 @@
+schemaVersion: 2.2.0
+metadata:
+  name: ${{ values.name }}
+parent:
+  uri: https://${{ values.gitlab_host }}/rhdh/devfiles/-/raw/main/devfile.yaml
