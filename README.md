@@ -314,6 +314,14 @@ commit re-runs the job, so `publish-template.sh` isn't needed here. The `test-*`
   (`extraIdentityProviders`). Images from the internal registry (`openshift/cli`,
   `openshift/postgresql`) are replaced with their `registry.redhat.io` equivalents, also in the
   Quarkus template, because the internal registry has no storage on many fresh clusters.
+- **Newer operators than the RHDP demo** (found on OCP 4.22): Trusted Artifact Signer 1.5 needs
+  the `v1` Securesign and no longer runs a `cli-server`, so the cosign keygen job and the Quarkus
+  pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2`; ACS 5.0 serves roxctl only as
+  `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
+  admins create one ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
+  `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
+  it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
+  (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
 - **Not there on a fresh cluster:** the Quarkus component's **Open in Dev Spaces** link leads
   nowhere and it has no Jira card. Both stay in the template, so it still works on RHDP.
 
