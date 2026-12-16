@@ -1,0 +1,13 @@
+# Red Hat's mitigation for RHSB-2026-022 (CVE-2026-133354): OLM no longer adds operator CRD
+# permissions to the built-in admin/edit/view ClusterRoles. The ACS operator (5.0+) refuses to
+# deploy a SecuredCluster ("tainted: unsafe RBAC") while edit/admin may create SecuredClusters.
+# Default on new clusters with fixed releases. Nothing in this platform relies on the aggregation:
+# Argo CD and all setup jobs have their own (Cluster)Roles.
+apiVersion: operators.coreos.com/v1
+kind: OLMConfig
+metadata:
+  name: cluster
+spec:
+  features:
+    roleAggregation:
+      disable: true

@@ -70,6 +70,9 @@ wait_for "Argo CD instance openshift-gitops" 600 oc get argocd openshift-gitops 
 
 say "2/3 Argo CD configuration"
 oc apply -k gitops-config --server-side --force-conflicts
+# RHSB-2026-022: disable OLM role aggregation (needs an OpenShift z-stream with the fix)
+oc apply -f olmconfig.yaml --server-side --force-conflicts 2>/dev/null \
+  || warn "OLMConfig roleAggregation not supported by this OpenShift release - see README (ACS SecuredCluster)"
 
 if [[ -n "$REPO_SSH_KEY" ]]; then
   echo "   repository credentials (deploy key) for Argo CD and the template publish job"

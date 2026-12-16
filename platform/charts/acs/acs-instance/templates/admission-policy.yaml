@@ -1,0 +1,35 @@
+# Red Hat KCS 7151037 (RHSB-2026-022): only callers with cluster-wide privileges may create or
+# change Centrals/SecuredClusters, even though OLM aggregates these APIs into the default
+# edit/admin roles. Argo CD (cluster-admin) passes. Lets the ACS operator run with
+# IGNORE_UNSAFE_RBAC=true (acs-operator chart) without leaving the hole open.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: rhacs-require-cluster-privileges
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["platform.stackrox.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["centrals", "securedclusters"]
+  validations:
+    - expression: >-
+        authorizer.group('').resource('secrets').check('list').allowed() &&
+        authorizer.group('apps').resource('deployments').check('update').allowed()
+      message: >-
+        Creating or changing ACS Centrals/SecuredClusters requires cluster-wide list on secrets
+        and update on deployments (RHSB-2026-022).
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: rhacs-require-cluster-privileges
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  policyName: rhacs-require-cluster-privileges
+  validationActions: [Deny, Audit]

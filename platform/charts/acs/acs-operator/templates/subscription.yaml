@@ -12,3 +12,11 @@ spec:
   name: {{ .Values.subscription.name }}
   source: {{ .Values.subscription.source }}
   sourceNamespace:  {{ .Values.subscription.sourceNamespace }}
+  config:
+    env:
+      # The operator's RHSB-2026-022 check rejects SecuredClusters while OLM aggregates
+      # "create securedclusters" into the default edit/admin roles (until OLMConfig
+      # roleAggregation can be disabled). The hole is closed instead by the admission policy
+      # rhacs-require-cluster-privileges (acs-instance chart, Red Hat KCS 7151037).
+      - name: IGNORE_UNSAFE_RBAC
+        value: "true"
