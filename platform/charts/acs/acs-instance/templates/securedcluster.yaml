@@ -12,6 +12,12 @@ spec:
     listenOnCreates: true
     listenOnEvents: true
     listenOnUpdates: true
+  sensor:
+    # default request is 2 CPU / 4 GiB; a demo cluster needs far less
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
   perNode:
     collector:
       collection: EBPF
