@@ -227,11 +227,41 @@ bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application 
    wave 4  self-service-addon: CloudNativePG operator + job that publishes templates/ to GitLab
 ```
 
+**Cluster:** order [OpenShift Container Platform Cluster](https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-cluster.prod)
+from the Red Hat Demo Platform catalog. It comes with ODF, a trusted `*.apps` certificate and an
+SSO Keycloak, so all prerequisites below are met:
+
+| Field | Value |
+|---|---|
+| Cloud Provider | `cnv` |
+| OpenShift Version | `4.22` |
+| Cluster size | `multinode` |
+| Worker count | `3` |
+| Worker CPU | `16` |
+| Worker memory | `64Gi` |
+
+Why this size, measured on a single-node test cluster (32 CPU, 128 GiB) with everything
+installed except Developer Hub:
+
+| | CPU | Memory |
+|---|---|---|
+| Platform, requested (what the scheduler reserves) | 16.4 | 48.6 GiB |
+| Platform, actually used (idle) | 4.2 | 25.5 GiB |
+| OpenShift + RHDP add-ons (ODF client, SSO Keycloak, cert-manager), requested | 13.0 | 42.5 GiB |
+
+The biggest requesters are ACS (10.5 CPU / 20 GiB: Central DB alone 4 CPU / 8 GiB) and TPA
+(16.5 GiB: server and importer 8 GiB each). Single pods must fit on one node, so workers with
+8 or 16 GiB don't work, and 2 × 32 GiB is too tight once Developer Hub, the OpenShift pods on the
+workers and demo workloads (Maven builds, Quarkus app in 3 environments, Postgres clusters) come
+on top. Quay's Clair scanner is disabled: it isn't used (ACS scans) and its initial database load
+alone took 6 CPU / 28 GiB. A single node stays under the 250 pods per node limit only barely
+(~215 pods), another reason for multiple workers.
+
 **Prerequisites** (RHDP provides them outside the demo, so they aren't part of `platform/`):
 
 | | |
 |---|---|
-| OpenShift 4.20+, cluster-admin | sized like the demo cluster minus Dev Spaces, Kafka, mesh and Lightspeed |
+| OpenShift 4.20+, cluster-admin | see the cluster size above |
 | ODF | default StorageClass, and the Multicloud Object Gateway (`openshift-storage.noobaa.io`, S3 route `s3-openshift-storage`) for Quay and TPA |
 | Trusted certificate for `*.apps` | Argo CD clones from GitLab, Chains/cosign talk to Quay, Rekor and TUF, OIDC logins go to Keycloak, all with TLS verification. RHDP uses cert-manager with Let's Encrypt. `bootstrap.sh` stops if the certificate isn't trusted |
 | This repository on a Git server | public, or private with a read-only deploy key (see below) |
