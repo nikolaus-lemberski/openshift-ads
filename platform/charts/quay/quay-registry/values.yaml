@@ -16,13 +16,10 @@ quay:
           requests:
             cpu: 125m
             memory: 1Gi
+    # Clair is off: the templates scan with ACS, and Clair's initial vulnerability
+    # DB load alone takes ~6 CPU / 28 GiB.
     clairpostgres:
-      managed: true
-      overrides:
-        resources:
-          requests:
-            cpu: 125m
-            memory: 1Gi
+      managed: false
     objectstorage:
       managed: true
     redis:
@@ -32,12 +29,7 @@ quay:
     route:
       managed: true
     clair:
-      managed: true
-      overrides:
-        resources:
-          requests:
-            cpu: 125m
-            memory: 1Gi
+      managed: false
     horizontalpodautoscaler:
       managed: false
     mirror:

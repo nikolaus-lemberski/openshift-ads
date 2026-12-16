@@ -1,51 +1,47 @@
 ---
-apiVersion: rhtas.redhat.com/v1alpha1
+# rhtas.redhat.com/v1 (operator 1.5+). The upstream v1alpha1 CR is converted into a CTlog with
+# both trillian.ref and trillian.url set, which the operator rejects. Internal URLs (Trillian,
+# CTlog, Fulcio, Rekor, TSA) are left out: the operator wires the components of the instance.
+apiVersion: rhtas.redhat.com/v1
 kind: Securesign
 metadata:
   name: {{ .Values.instance }}
   annotations:
     rhtas.redhat.com/metrics: 'true'
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
-    {{- include "trusted-artifact-signer.argocd-syncwave" . | nindent 4 }}    
+    {{- include "trusted-artifact-signer.argocd-syncwave" . | nindent 4 }}
   namespace: trusted-artifact-signer
 spec:
   fulcio:
-    certificate:
-      commonName: fulcio.hostname
-      organizationEmail: {{ .Values.email }}
-      organizationName: {{ .Values.org }}
     config:
-      OIDCIssuers:
-        - ClientID: trusted-artifact-signer
-          Issuer: 'https://{{ .Values.oidc }}'
-          IssuerURL: 'https://{{ .Values.oidc }}'
-          Type: email
-    ctlog:
-      port: 80
-      prefix: trusted-artifact-signer
-    externalAccess:
-      enabled: true
-    monitoring:
-      enabled: true
-  rekor:
-    monitoring:
-      enabled: true
+      oidcIssuers:
+        - clientID: trusted-artifact-signer
+          issuer: 'https://{{ .Values.oidc }}'
+          issuerURL: 'https://{{ .Values.oidc }}'
+          type: email
     signer:
-      kms: secret
-    trillian:
-      port: 8091
-    externalAccess:
+      certificateChain:
+        commonName: fulcio.hostname
+        organizationEmail: {{ .Values.email }}
+        organizationName: {{ .Values.org }}
+    ingress:
+      enabled: true
+    monitoring:
+      metrics:
+        enabled: true
+  rekor:
+    signer:
+      type: secret
+    ingress:
       enabled: true
     backFillRedis:
       enabled: true
       schedule: 0 0 * * *
-    rekorSearchUI:
-      enabled: true
-    pvc:
-      accessModes:
-        - ReadWriteOnce
-      retain: true
-      size: 5Gi
+    searchIndex:
+      create: true
+    monitoring:
+      metrics:
+        enabled: true
   trillian:
     database:
       create: true
@@ -55,12 +51,15 @@ spec:
         retain: true
         size: 5Gi
     monitoring:
-      enabled: true
+      metrics:
+        enabled: true
+  ctlog: {}
   tsa:
-    externalAccess:
+    ingress:
       enabled: true
     monitoring:
-      enabled: true
+      metrics:
+        enabled: true
     ntpMonitoring:
       enabled: true
     signer:
@@ -78,13 +77,8 @@ spec:
           organizationEmail: {{ .Values.email }}
           organizationName: {{ .Values.org }}
   tuf:
-    externalAccess:
+    ingress:
       enabled: true
-    keys:
-      - name: rekor.pub
-      - name: ctfe.pub
-      - name: fulcio_v1.crt.pem
-      - name: tsa.certchain.pem
     port: 80
     pvc:
       accessModes:
