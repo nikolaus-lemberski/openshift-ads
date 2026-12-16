@@ -231,10 +231,10 @@ bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application 
 
 | | |
 |---|---|
-| OpenShift 4.20, cluster-admin | sized like the demo cluster minus Dev Spaces, Kafka, mesh and Lightspeed |
+| OpenShift 4.20+, cluster-admin | sized like the demo cluster minus Dev Spaces, Kafka, mesh and Lightspeed |
 | ODF | default StorageClass, and the Multicloud Object Gateway (`openshift-storage.noobaa.io`, S3 route `s3-openshift-storage`) for Quay and TPA |
 | Trusted certificate for `*.apps` | Argo CD clones from GitLab, Chains/cosign talk to Quay, Rekor and TUF, OIDC logins go to Keycloak, all with TLS verification. RHDP uses cert-manager with Let's Encrypt. `bootstrap.sh` stops if the certificate isn't trusted |
-| This repository on a Git server | public (Argo CD gets no credentials), e.g. GitHub |
+| This repository on a Git server | public, or private with a read-only deploy key (see below) |
 
 ```bash
 git push origin main                                  # Argo CD installs what's in Git, not your working copy
@@ -242,6 +242,20 @@ oc login ...                                          # as cluster-admin
 REPO_URL=https://github.com/<you>/<repo>.git platform/bootstrap/bootstrap.sh
 oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synced/Healthy (~30-45 min)
 ```
+
+Private repo: create a key pair, add the public key as a read-only deploy key
+(`gh repo deploy-key add <key>.pub`), and pass the SSH URL plus the private key. The script stores
+it as an Argo CD repository secret and for the add-on job:
+
+```bash
+REPO_URL=git@github.com:<you>/<repo>.git REPO_SSH_KEY=~/.ssh/<key> platform/bootstrap/bootstrap.sh
+```
+
+Clusters that aren't empty: the script keeps the cluster's existing identity providers (e.g. an
+`htpasswd` admin or RHDP's "SSO" Keycloak) next to the demo's `developers` provider. Argo CD then
+owns that list, so add providers via `openshiftOAuth.extraIdentityProviders` in the root
+Application. If `sso.<apps domain>` already belongs to another Keycloak (RHDP "SSO" option), the
+demo Keycloak goes to namespace `rhdh-keycloak` and `rhdh-sso.<apps domain>`.
 
 The script prints the URLs and the generated password, which is the same for all users (`dev1`,
 `dev2`, `pe1`, `pe2`) and admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`). It's
