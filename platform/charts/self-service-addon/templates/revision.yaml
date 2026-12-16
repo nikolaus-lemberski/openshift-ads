@@ -1,0 +1,9 @@
+# Changes with every commit, so Argo CD syncs this app (and re-runs the publish job) even when
+# only templates/ changed.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: published-revision
+data:
+  repo: {{ .Values.repo.url | quote }}
+  commit: {{ .Values.repo.commit | default .Values.repo.revision | quote }}

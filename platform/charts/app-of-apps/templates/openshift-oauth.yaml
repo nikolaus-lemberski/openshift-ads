@@ -1,0 +1,25 @@
+# Adds Keycloak as "developers" identity provider, so dev1/pe1 can log into the OpenShift console.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.openshiftOAuth.name "namespace" .Values.argocd.namespace "syncWave" "3") }}
+spec:
+  destination:
+    namespace: {{ .Values.openshiftOAuth.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "openshift-oauth") | indent 4 }}
+    helm:
+      valuesObject:
+        keycloak:
+          host: {{ include "app-of-apps.keycloakHost" . }}
+          realm: {{ .Values.keycloak.realm }}
+        cluster:
+          subdomain: {{ include "app-of-apps.subdomain" . }}
+        oidc:
+          clientId: openshift
+        {{- with .Values.openshiftOAuth.extraIdentityProviders }}
+        extraIdentityProviders:
+{{ toYaml . | indent 10 }}
+        {{- end }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

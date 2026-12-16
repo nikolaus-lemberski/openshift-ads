@@ -1,0 +1,27 @@
+nameOverride: vault
+
+kubernetes:
+  apiserver:
+
+vault:
+  auth:
+    namespace: default
+
+secrets:
+  gitlab:
+    rootPassword: ""
+    webhookSecret: ""
+  keycloak:
+    clientId: backstage
+    pluginClientId: backstage-plugin
+    clientSecret: ""
+    pluginClientSecret: ""
+    openshiftClientSecret: ""
+  rhdh:
+    postgresqlPassword: ""
+  common:
+    password: ""
+  sonarqube:
+    adminPassword: ""
+  tpa:
+    cliClientSecret: ""

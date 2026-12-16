@@ -1,0 +1,5 @@
+apiVersion: v2
+name: self-service-addon
+description: CloudNativePG operator and the job that publishes the self-service templates to GitLab
+type: application
+version: 0.1.0

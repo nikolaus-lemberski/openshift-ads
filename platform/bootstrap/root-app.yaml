@@ -1,0 +1,41 @@
+# Step 3: the root Application. Everything else is created by Argo CD from platform/charts/.
+# bootstrap.sh replaces the ${...} placeholders and applies it.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: app-of-apps
+  namespace: openshift-gitops
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io/foreground
+spec:
+  project: default
+  destination:
+    namespace: openshift-gitops
+    server: https://kubernetes.default.svc
+  source:
+    repoURL: ${REPO_URL}
+    targetRevision: ${REVISION}
+    path: platform/charts/app-of-apps
+    helm:
+      valuesObject:
+        gitops:
+          repoURL: ${REPO_URL}
+          targetRevision: ${REVISION}
+        cluster:
+          subdomain: ${APPS_DOMAIN}
+          apiServer: ${API_SERVER}
+        common:
+          password: "${PASSWORD}"
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 15
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 10m
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true

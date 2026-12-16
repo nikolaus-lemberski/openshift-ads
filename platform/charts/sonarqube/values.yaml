@@ -1,0 +1,36 @@
+nameOverride: ""
+
+adminPassword: ""
+
+vault:
+  namespace: vault
+
+sonarqube:
+  image: quay.io/kenmoini/sonarqube:34b8fd8
+  replicas: 1
+  port: 9000
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+  persistence:
+    size: 5Gi
+  route:
+    enabled: true
+    tlsTermination: edge
+
+postgresql:
+  image: registry.redhat.io/rhel8/postgresql-15
+  replicas: 1
+  port: 5432
+  resources:
+    limits:
+      cpu: "1"
+      memory: 1Gi
+    requests:
+      memory: 1Gi
+  persistence:
+    size: 5Gi
+  database: sonar
+  username: sonaruser
+  password: ""

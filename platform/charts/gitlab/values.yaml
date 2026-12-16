@@ -1,0 +1,73 @@
+gitlab:
+  image: quay.io/redhat-gpte/gitlab:17.4.1
+  email:
+    address: "gitlab@rhdemo.com"
+    displayName: "GitLab Admin"
+    replyTo: "noreply@rhdemo.com"
+  smtp:
+    enabled: "false"
+    domain: "rhdemo.com"
+    host:
+    port: "587"
+    user: "gitlab"
+    password: "gitlab"
+  ssh:
+    host:
+    port: "22"
+  rootPassword:
+  host:
+  https: "true"
+  rootEmail: "root@rhdemo.com"
+  keyBase:
+    db: "0123456789"
+    otp: "0123456789"
+    secret: "0123456789"
+  users:
+    users:
+      - id: dev1
+        name: Dave Developer
+      - id: dev2
+        name: Divya Developer
+      - id: pe1
+        name: Paul PlatEngineer
+      - id: pe2
+        name: Priya PlatEngineer
+    password: 
+  # Users and groups only. No repositories are imported: the add-on job publishes the
+  # templates (repo rhdh/postgres-self-service), the templates create everything else.
+  groups:
+    - name: rhdh
+      repo: []
+      users:
+        - id: pe1
+        - id: pe2
+    - name: devteam1
+      repo: []
+      users:
+        - id: dev1
+        - id: dev2
+    - name: parasol
+      repo: []
+      users:
+        - id: dev1
+        - id: dev2
+        - id: pe1
+        - id: pe2
+postgresql:
+  dbUser: gitlab
+  dbPassword: passw0rd
+  dbName: gitlab_production
+
+cluster:
+  subdomain: 
+
+gitops:
+  namespace:
+  project: default
+
+quay:
+  host: 
+
+vault:
+  name: vault
+  namespace: vault

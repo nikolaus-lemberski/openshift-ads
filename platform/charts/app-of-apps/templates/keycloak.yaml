@@ -1,0 +1,58 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.keycloak.name "namespace" .Values.argocd.namespace "syncWave" "1") }}
+spec:
+  destination:
+    namespace: {{ .Values.keycloak.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  ignoreDifferences:
+    - group: k8s.keycloak.org
+      kind: KeycloakRealmImport
+      jqPathExpressions:
+        - .. | (.id, .containerId, .secret)? | strings
+  source:
+{{ include "app-of-apps.source" (list . "keycloak") | indent 4 }}
+    helm:
+      valuesObject:
+        keycloak-operator:
+          keycloak:
+            subscription:
+              source: {{ include "app-of-apps.operatorSource" . }}
+        keycloak:
+          nameOverride: {{ .Values.keycloak.crName }}
+          route:
+            host: {{ include "app-of-apps.keycloakHost" . }}
+          ingress:
+            enabled: false
+        keycloak-realm-import:
+          keycloak:
+            name: {{ .Values.keycloak.crName }}
+          cluster:
+            subdomain: {{ include "app-of-apps.subdomain" . }}
+          realm:
+            name: {{ .Values.keycloak.realm }}
+          client:
+            backstage:
+              name: backstage
+              secret: {{ include "app-of-apps.secret" (list . "keycloak-backstage") | quote }}
+              redirectUri: https://{{ include "app-of-apps.backstageHost" . }}/api/auth/oidc/handler/frame
+              webOrigin: https://{{ include "app-of-apps.backstageHost" . }}
+            backstagePlugin:
+              name: backstage-plugin
+              secret: {{ include "app-of-apps.secret" (list . "keycloak-backstage-plugin") | quote }}
+            openshift:
+              name: openshift
+              secret: {{ include "app-of-apps.secret" (list . "keycloak-openshift") | quote }}
+              redirectUri: https://oauth-openshift.{{ include "app-of-apps.subdomain" . }}/oauth2callback/developers
+            tpaFrontend:
+              name: tpa-frontend
+              redirectUri:
+                - https://server-{{ .Values.tpa.namespace }}.{{ include "app-of-apps.subdomain" . }}
+                - https://server-{{ .Values.tpa.namespace }}.{{ include "app-of-apps.subdomain" . }}/*
+            tpaCli:
+              name: tpa-cli
+              secret: {{ include "app-of-apps.secret" (list . "keycloak-tpa-cli") | quote }}
+          users:
+            password: {{ .Values.common.password | quote }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

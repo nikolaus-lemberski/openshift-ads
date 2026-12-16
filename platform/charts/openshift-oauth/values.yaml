@@ -1,0 +1,22 @@
+keycloak:
+  host: ""
+  realm: backstage
+
+cluster:
+  subdomain: ""
+
+oidc:
+  clientId: openshift
+
+argocd:
+  enabled: true
+  syncwave: "3"
+
+# Identity providers to keep next to Keycloak, e.g.
+#   - name: htpasswd
+#     mappingMethod: claim
+#     type: HTPasswd
+#     htpasswd:
+#       fileData:
+#         name: htpasswd
+extraIdentityProviders: []

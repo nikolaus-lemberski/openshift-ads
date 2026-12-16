@@ -21,7 +21,7 @@ spec:
       description: sha256:... digest of IMAGE:TAG
   steps:
     - name: resolve
-      image: image-registry.openshift-image-registry.svc:5000/openshift/cli:latest
+      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.20
       script: |
         #!/usr/bin/env bash
         set -uo pipefail

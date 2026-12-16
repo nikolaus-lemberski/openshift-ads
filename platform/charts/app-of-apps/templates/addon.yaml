@@ -1,0 +1,29 @@
+# This repo's own part: CloudNativePG operator and the job that publishes the templates to GitLab.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.addon.name "namespace" .Values.argocd.namespace "syncWave" "4") }}
+spec:
+  destination:
+    namespace: {{ .Values.addon.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "self-service-addon") | indent 4 }}
+    helm:
+      parameters:
+        # Argo CD build environment variable: the commit being synced
+        - name: repo.commit
+          value: $ARGOCD_APP_REVISION
+      valuesObject:
+        repo:
+          url: {{ .Values.gitops.repoURL }}
+          revision: {{ .Values.gitops.targetRevision }}
+        gitlab:
+          host: {{ include "app-of-apps.gitlabHost" . }}
+        keycloak:
+          host: {{ include "app-of-apps.keycloakHost" . }}
+        cluster:
+          subdomain: {{ include "app-of-apps.subdomain" . }}
+        rhdhGitops:
+          namespace: {{ .Values.rhdhGitops.namespace }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

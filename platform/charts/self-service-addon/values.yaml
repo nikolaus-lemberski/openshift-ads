@@ -1,0 +1,32 @@
+# Set by the app-of-apps chart.
+repo:
+  url: ""          # Git URL of this repository
+  revision: main   # branch or tag
+  commit: ""       # resolved commit ($ARGOCD_APP_REVISION) - a new commit re-runs the publish job
+
+gitlab:
+  host: ""
+  group: rhdh
+
+keycloak:
+  host: ""         # replaces {{ keycloak_host }}
+
+cluster:
+  subdomain: ""
+
+rhdhGitops:
+  namespace: rhdh-gitops
+
+# What the job publishes: <directory in this repo> -> <project in the GitLab group>
+publish:
+  - path: templates
+    project: postgres-self-service
+    description: Self-service templates (PostgreSQL database, Quarkus REST application)
+  - path: platform/catalog
+    project: platform-catalog
+    description: Catalog entities of the demo platform (System parasol-insurance)
+
+image: quay.io/agnosticd/ee-multicloud:latest
+
+cnpg:
+  channel: stable-v1

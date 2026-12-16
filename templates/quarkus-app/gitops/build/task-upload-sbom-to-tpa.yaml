@@ -20,7 +20,7 @@ spec:
     - name: ISSUER_URL
       type: string
       description: OIDC issuer URL for token exchange
-      default: "https://sso.${{ values.cluster_subdomain }}/realms/backstage"
+      default: "https://${{ values.keycloak_host }}/realms/backstage"
     - name: TPA_SECRET_NAME
       type: string
       description: Name of the secret containing client_id and client_secret

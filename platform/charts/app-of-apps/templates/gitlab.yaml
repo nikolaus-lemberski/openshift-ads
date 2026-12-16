@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.gitlab.name "namespace" .Values.argocd.namespace "syncWave" "1") }}
+spec:
+  destination:
+    namespace: {{ .Values.gitlab.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "gitlab") | indent 4 }}
+    helm:
+      parameters:
+        - name: gitlab.rootPassword
+          value: {{ .Values.common.password | quote }}
+        - name: gitlab.users.password
+          value: {{ .Values.common.password | quote }}
+        - name: gitlab.smtp.host
+          value: smtp.{{ include "app-of-apps.gitlabHost" . }}
+        - name: gitlab.ssh.host
+          value: ssh.{{ include "app-of-apps.gitlabHost" . }}
+        - name: gitlab.host
+          value: {{ include "app-of-apps.gitlabHost" . }}
+        - name: cluster.subdomain
+          value: {{ include "app-of-apps.subdomain" . }}
+        - name: gitops.namespace
+          value: {{ .Values.rhdhGitops.namespace }}
+        - name: quay.host
+          value: {{ include "app-of-apps.quayHost" . }}
+        - name: vault.name
+          value: {{ .Values.vault.name }}
+        - name: vault.namespace
+          value: {{ .Values.vault.namespace }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

@@ -91,6 +91,7 @@ spec:
           gitlab_host: {{ gitlab_host }}
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
+          keycloak_host: {{ keycloak_host }}
 
     - id: fetch-gitops
       name: Generate GitOps manifests and pipelines
@@ -111,6 +112,7 @@ spec:
           gitlab_host: {{ gitlab_host }}
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
+          keycloak_host: {{ keycloak_host }}
 
     - id: publish-source
       name: Create source repository

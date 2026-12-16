@@ -1,0 +1,124 @@
+# Step 2: settings of the default Argo CD instance (same as the RHDP deployer applies).
+# Applied with server-side apply: only these fields are set, the operator's defaults stay.
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: openshift-gitops
+  namespace: openshift-gitops
+spec:
+  controller:
+    appSync: 3m0s
+    resources:
+      limits:
+        cpu: "4"
+        memory: 4Gi
+      requests:
+        cpu: 512m
+        memory: 1Gi
+  repo:
+    resources:
+      limits:
+        cpu: "2"
+        memory: 2Gi
+      requests:
+        cpu: 500m
+        memory: 512Mi
+  server:
+    insecure: true
+    route:
+      enabled: true
+      tls:
+        termination: edge
+        insecureEdgeTerminationPolicy: Redirect
+  rbac:
+    policy: |
+      g, system:cluster-admins, role:admin
+      g, cluster-admins, role:admin
+    scopes: '[groups]'
+  # Health checks for OLM Subscriptions, CatalogSources and QuayRegistry, so sync waves wait
+  # until operators and Quay are really ready.
+  extraConfig:
+    resource.customizations: |
+      operators.coreos.com/Subscription:
+        health.lua: |
+          health_status = {}
+          if obj.status ~= nil then
+            if obj.status.conditions ~= nil then
+              numDegraded = 0
+              numPending = 0
+              msg = ""
+              for i, condition in pairs(obj.status.conditions) do
+                msg = msg .. i .. ": " .. condition.type .. " | " .. condition.status .. "\n"
+                if condition.type == "InstallPlanPending" and condition.status == "True" then
+                  numPending = numPending + 1
+                elseif (condition.type == "InstallPlanMissing" and condition.reason ~= "ReferencedInstallPlanNotFound") then
+                  numDegraded = numDegraded + 1
+                elseif (condition.type == "CatalogSourcesUnhealthy" or condition.type == "InstallPlanFailed") and condition.status == "True" then
+                  numDegraded = numDegraded + 1
+                end
+              end
+              if numDegraded == 0 and numPending == 0 then
+                health_status.status = "Healthy"
+                health_status.message = msg
+                return health_status
+              elseif numPending > 0 and numDegraded == 0 then
+                health_status.status = "Progressing"
+                health_status.message = "An install plan for a subscription is pending installation"
+                return health_status
+              else
+                health_status.status = "Degraded"
+                health_status.message = msg
+                return health_status
+              end
+            end
+          end
+          health_status.status = "Progressing"
+          health_status.message = "An install plan for a subscription is pending installation"
+          return health_status
+
+      quay.redhat.com/QuayRegistry:
+        health.lua: |
+          local hs={ status = "Progressing", message = "Waiting for initialization" }
+          found_status = false
+
+          if obj.status ~= nil then
+            found_status = true
+            if obj.status.conditions ~= nil then
+              for i, condition in ipairs(obj.status.conditions) do
+
+                if condition.type == "Available" and condition.status ~= "True" then
+                  if condition.reason == "ComponentNotReady" then
+                    hs.status = "Progressing"
+                  else
+                    hs.status = "Degraded"
+                  end
+                  hs.message = condition.message or condition.reason
+                end
+                if condition.type == "Available" and condition.status == "True" then
+                  hs.status = "Healthy"
+                  hs.message = "All instances are available"
+                end
+              end
+            end
+          end
+
+          if not found_status then
+            hs = { status = "Progressing", message = "Instance is waiting for initialization" }
+          end
+
+          return hs
+
+      operators.coreos.com/CatalogSource:
+        health.lua: |
+          local hs = { status = "Progressing", message = "Waiting for catalog source to become ready" }
+          if obj.status ~= nil and obj.status.connectionState ~= nil then
+            local state = obj.status.connectionState.lastObservedState
+            if state == "READY" then
+              hs.status = "Healthy"
+              hs.message = "gRPC connection is ready"
+            elseif state == "TRANSIENT_FAILURE" or state == "SHUTDOWN" then
+              hs.status = "Degraded"
+              hs.message = "Connection state: " .. state
+            end
+          end
+          return hs

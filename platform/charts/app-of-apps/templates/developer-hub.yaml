@@ -1,0 +1,49 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" (printf "%s-prereqs" .Values.developerHub.name) "namespace" .Values.argocd.namespace "syncWave" "2") }}
+spec:
+  destination:
+    namespace: {{ .Values.developerHub.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "developer-hub-prereqs") | indent 4 }}
+    helm:
+      valuesObject:
+        operator:
+          source: redhat-operators
+          sourceNamespace: openshift-marketplace
+        vault:
+          namespace: {{ .Values.vault.namespace }}
+          name: {{ .Values.vault.name }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" (printf "%s-application" .Values.developerHub.name) "namespace" .Values.argocd.namespace "syncWave" "3") }}
+spec:
+  destination:
+    namespace: {{ .Values.developerHub.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "developer-hub") | indent 4 }}
+    helm:
+      valuesObject:
+        backstage:
+          host: {{ include "app-of-apps.backstageHost" . }}
+        gitlab:
+          host: {{ include "app-of-apps.gitlabHost" . }}
+        argocd:
+          host: {{ include "app-of-apps.rhdhArgocdHost" . }}
+        kubernetes:
+          apiUrl: {{ .Values.cluster.apiServer }}
+        keycloak:
+          host: {{ include "app-of-apps.keycloakHost" . }}
+          realm: {{ .Values.keycloak.realm }}
+          loginRealm: {{ .Values.keycloak.realm }}
+        sonarqube:
+          host: sonarqube-{{ .Values.sonarqube.namespace }}.{{ include "app-of-apps.subdomain" . }}
+        cluster:
+          subdomain: {{ include "app-of-apps.subdomain" . }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

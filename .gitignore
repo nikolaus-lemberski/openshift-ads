@@ -1,3 +1,7 @@
 # local credentials - never commit
 .env
 *.token
+
+# helm dependency build output (Argo CD builds chart dependencies itself)
+platform/charts/**/*.tgz
+platform/charts/**/Chart.lock

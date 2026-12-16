@@ -1,0 +1,18 @@
+# Step 1: OpenShift GitOps operator. Creates the default Argo CD instance openshift-gitops.
+# openshift-operators has the global OperatorGroup "global-operators" on every OpenShift cluster.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-gitops-operator
+  namespace: openshift-operators
+spec:
+  channel: latest
+  name: openshift-gitops-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  installPlanApproval: Automatic
+  config:
+    env:
+      # Cluster-scoped Argo CD instances: the default one and the one Developer Hub uses
+      - name: ARGOCD_CLUSTER_CONFIG_NAMESPACES
+        value: openshift-gitops,rhdh-gitops

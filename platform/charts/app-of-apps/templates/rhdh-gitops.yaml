@@ -1,0 +1,16 @@
+# Second Argo CD instance, used by Developer Hub for the apps the templates create.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.rhdhGitops.name "namespace" .Values.argocd.namespace "syncWave" "1") }}
+spec:
+  destination:
+    namespace: {{ .Values.rhdhGitops.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "rhdh-gitops") | indent 4 }}
+    helm:
+      valuesObject:
+        nameOverride: {{ .Values.rhdhGitops.name }}
+        password: {{ .Values.common.password | quote }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

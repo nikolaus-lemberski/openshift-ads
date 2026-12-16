@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.sonarqube.name "namespace" .Values.argocd.namespace "syncWave" "2") }}
+spec:
+  destination:
+    namespace: {{ .Values.sonarqube.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "sonarqube") | indent 4 }}
+    helm:
+      parameters:
+        - name: adminPassword
+          value: {{ .Values.common.password | quote }}
+        - name: postgresql.password
+          value: {{ include "app-of-apps.secret" (list . "sonarqube-postgresql") | quote }}
+        - name: vault.namespace
+          value: {{ .Values.vault.namespace | quote }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

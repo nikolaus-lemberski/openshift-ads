@@ -1,0 +1,105 @@
+# Root chart: one Argo CD Application per platform component.
+# Forked from github.com/redhat-ads-tech/ocp-app-platform-demo-helm (tag v1.4.5) and trimmed to
+# what the two templates (PostgreSQL database, Quarkus REST app) need.
+#
+# bootstrap.sh sets the five values marked "required". Everything else (hostnames, per-service
+# secrets) is derived from them in templates/_helpers.tpl.
+
+gitops:
+  repoURL: ""             # required: Git URL of this repository (public, Argo CD has no credentials)
+  targetRevision: main    # required: branch or tag
+  basePath: platform/charts
+
+argocd:
+  namespace: openshift-gitops
+
+cluster:
+  subdomain: ""           # required: apps domain, e.g. apps.cluster-xyz.example.com
+  apiServer: ""           # required: https://api.cluster-xyz.example.com:6443
+
+common:
+  password: ""            # required: password of all demo users and admins (dev1, pe1, root, admin, ...)
+
+vault:
+  name: vault
+  namespace: vault
+  authNamespace: default
+
+externalSecrets:
+  name: external-secrets
+  namespace: external-secrets
+
+openshiftPipelines:
+  name: openshift-pipelines
+  namespace: openshift-operators
+
+gitlab:
+  name: gitlab
+  namespace: gitlab
+
+keycloak:
+  name: keycloak
+  namespace: keycloak
+  crName: keycloak
+  realm: backstage
+  host: ""         # default sso.<apps domain>; bootstrap.sh sets another one if sso.* is taken
+
+quay:
+  name: quay
+  namespace: quay-registry
+  adminUser: quayadmin
+  organizations:
+    - parasol
+  users:
+    - username: dev1
+      email: dev1@rhdh.com
+    - username: dev2
+      email: dev2@rhdh.com
+
+# NooBaa (ODF Multicloud Object Gateway) - object storage for Quay and TPA. Provided by ODF.
+noobaa:
+  name: noobaa
+  namespace: openshift-storage
+
+acs:
+  name: acs
+  namespace: stackrox
+  clusterName: local-cluster
+
+sonarqube:
+  name: sonarqube
+  namespace: sonarqube
+
+rhtas:
+  name: trusted-artifact-signer
+  namespace: trusted-artifact-signer
+  instance: securesign
+  rootCert:
+    email: admin@rhdemo.com
+    org: Parasol
+
+tpa:
+  name: trusted-profile-analyzer
+  namespace: trusted-profile-analyzer
+  chartVersion: "1.2.6"
+  postgresql:
+    user: trustify
+    database: trustify
+
+openshiftOAuth:
+  name: openshift-oauth
+  namespace: openshift-config
+  # Identity providers kept next to Keycloak; bootstrap.sh copies the cluster's existing ones here
+  extraIdentityProviders: []
+
+rhdhGitops:
+  name: rhdh-gitops
+  namespace: rhdh-gitops
+
+developerHub:
+  name: developer-hub
+  namespace: rhdh
+
+addon:
+  name: self-service-addon
+  namespace: self-service-addon

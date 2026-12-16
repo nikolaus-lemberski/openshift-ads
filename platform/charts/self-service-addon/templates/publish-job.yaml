@@ -1,0 +1,106 @@
+# Replaces scripts/publish-template.sh: copies directories of this repo into GitLab projects,
+# replacing the {{ "{{" }} gitlab_host {{ "}}" }}, {{ "{{" }} cluster_subdomain {{ "}}" }} and
+# {{ "{{" }} rhdh_gitops_namespace {{ "}}" }} placeholders. RHDH's GitLab catalog provider
+# discovers the catalog-info.yaml of each project within 5 minutes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: publish-templates
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 30
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: publish
+          image: {{ .Values.image }}
+          env:
+            - name: REPO_URL
+              value: {{ .Values.repo.url | quote }}
+            - name: REPO_REF
+              value: {{ .Values.repo.commit | default .Values.repo.revision | quote }}
+            - name: GITLAB_HOST
+              value: {{ .Values.gitlab.host | quote }}
+            - name: GITLAB_GROUP
+              value: {{ .Values.gitlab.group | quote }}
+            - name: APPS_DOMAIN
+              value: {{ .Values.cluster.subdomain | quote }}
+            - name: KEYCLOAK_HOST
+              value: {{ .Values.keycloak.host | quote }}
+            - name: RHDH_GITOPS_NAMESPACE
+              value: {{ .Values.rhdhGitops.namespace | quote }}
+            - name: PUBLISH
+              value: |
+                {{- range .Values.publish }}
+                {{ .path }}|{{ .project }}|{{ .description }}
+                {{- end }}
+            - name: GITLAB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: gitlab-token
+                  key: token
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: source-repo
+              mountPath: /source-repo
+              readOnly: true
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -euo pipefail
+              export GIT_SSL_NO_VERIFY=true
+              api() { curl -sk --fail -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "https://${GITLAB_HOST}/api/v4$1" "${@:2}"; }
+              json() { python3 -c "import sys,json; print(json.load(sys.stdin).get('$1',''))"; }
+
+              echo "Waiting for GitLab group ${GITLAB_GROUP}..."
+              until GROUP_ID=$(api "/groups/${GITLAB_GROUP}" 2>/dev/null | json id) && [ -n "$GROUP_ID" ]; do sleep 10; done
+
+              SRC=/tmp/src
+              rm -rf "$SRC"
+              if [ -f /source-repo/sshPrivateKey ]; then   # private repo: deploy key from bootstrap.sh
+                install -m 600 /source-repo/sshPrivateKey /tmp/repo-key
+                export GIT_SSH_COMMAND="ssh -i /tmp/repo-key -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/tmp/known_hosts"
+              fi
+              git clone -q "$REPO_URL" "$SRC"
+              git -C "$SRC" checkout -q "$REPO_REF"
+              echo "Source: $REPO_URL @ $(git -C "$SRC" rev-parse --short HEAD)"
+
+              echo "$PUBLISH" | while IFS='|' read -r path project desc; do
+                [ -n "$path" ] || continue
+                echo "== $path -> ${GITLAB_GROUP}/${project}"
+                if ! api "/projects/${GITLAB_GROUP}%2F${project}" > /dev/null 2>&1; then
+                  api "/projects" -X POST --data-urlencode "name=${project}" --data-urlencode "path=${project}" \
+                    --data-urlencode "namespace_id=${GROUP_ID}" --data-urlencode "visibility=public" \
+                    --data-urlencode "description=${desc}" --data-urlencode "initialize_with_readme=true" \
+                    --data-urlencode "default_branch=main" > /dev/null
+                  echo "   project created"
+                fi
+                WORK="/tmp/work-${project}"
+                rm -rf "$WORK"
+                git clone -q "https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_GROUP}/${project}.git" "$WORK"
+                find "$WORK" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+                cp -R "$SRC/$path"/. "$WORK"/
+                find "$WORK" -path "$WORK/.git" -prune -o -type f -print0 | xargs -0 sed -i -E \
+                  -e "s/\{\{ *gitlab_host *\}\}/${GITLAB_HOST}/g" \
+                  -e "s/\{\{ *cluster_subdomain *\}\}/${APPS_DOMAIN}/g" \
+                  -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST}/g" \
+                  -e "s/\{\{ *rhdh_gitops_namespace *\}\}/${RHDH_GITOPS_NAMESPACE}/g"
+                cd "$WORK"
+                git add -A
+                if git diff --cached --quiet; then echo "   no changes"; cd /; continue; fi
+                git -c user.name="Self-Service Add-on" -c user.email="addon@localhost" \
+                  commit -qm "Publish ${path} from $(git -C "$SRC" rev-parse --short HEAD)"
+                git push -q origin HEAD:main
+                echo "   pushed $(git rev-parse --short HEAD)"
+                cd /
+              done
+      volumes:
+        - name: source-repo
+          secret:
+            secretName: source-repo
+            defaultMode: 0440
+            optional: true

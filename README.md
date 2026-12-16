@@ -27,6 +27,9 @@ The base demo already brings OpenShift, RHDH, OpenShift GitOps, internal GitLab,
 the Trusted Application Pipeline. This add-on only **adds** objects. It doesn't change anything
 the demo manages.
 
+Without RHDP, the same platform can be installed on any OpenShift cluster: see
+[Fresh cluster without RHDP](#fresh-cluster-without-rhdp).
+
 ## Set up on a fresh demo cluster (~5 min)
 
 ```bash
@@ -209,6 +212,67 @@ GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 ./scripts/cleanup-app.sh claims-api                   # apps, namespaces, repos, catalog entry
 ```
 
+## Fresh cluster without RHDP
+
+`platform/` installs everything both templates need on a plain OpenShift cluster, the same way
+RHDP installs the base demo: one bash script installs OpenShift GitOps and creates **one** root
+Argo CD Application, and Argo CD installs the rest from Git.
+
+```
+bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application app-of-apps (platform/charts/app-of-apps)
+   wave 0  Vault, External Secrets, OpenShift Pipelines, ACS
+   wave 1  GitLab, Keycloak, Quay, Argo CD instance rhdh-gitops
+   wave 2  SonarQube, Trusted Artifact Signer, TPA prerequisites, Developer Hub operator
+   wave 3  Developer Hub, Tekton Chains config, OpenShift OAuth (Keycloak login), TPA
+   wave 4  self-service-addon: CloudNativePG operator + job that publishes templates/ to GitLab
+```
+
+**Prerequisites** (RHDP provides them outside the demo, so they aren't part of `platform/`):
+
+| | |
+|---|---|
+| OpenShift 4.20, cluster-admin | sized like the demo cluster minus Dev Spaces, Kafka, mesh and Lightspeed |
+| ODF | default StorageClass, and the Multicloud Object Gateway (`openshift-storage.noobaa.io`, S3 route `s3-openshift-storage`) for Quay and TPA |
+| Trusted certificate for `*.apps` | Argo CD clones from GitLab, Chains/cosign talk to Quay, Rekor and TUF, OIDC logins go to Keycloak, all with TLS verification. RHDP uses cert-manager with Let's Encrypt. `bootstrap.sh` stops if the certificate isn't trusted |
+| This repository on a Git server | public (Argo CD gets no credentials), e.g. GitHub |
+
+```bash
+git push origin main                                  # Argo CD installs what's in Git, not your working copy
+oc login ...                                          # as cluster-admin
+REPO_URL=https://github.com/<you>/<repo>.git platform/bootstrap/bootstrap.sh
+oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synced/Healthy (~30-45 min)
+```
+
+The script prints the URLs and the generated password, which is the same for all users (`dev1`,
+`dev2`, `pe1`, `pe2`) and admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`). It's
+safe to re-run: the password of an existing installation is kept. Then continue with the
+[demo script](#demo-script). The templates are already registered: the add-on job pushes
+`templates/` to GitLab `rhdh/postgres-self-service` (plus the System `parasol-insurance` from
+`platform/catalog/` to `rhdh/platform-catalog`), and RHDH discovers them within 5 min. Every new
+commit re-runs the job, so `publish-template.sh` isn't needed here. The `test-*`, `verify-db`,
+`promote-app` and `cleanup*` scripts work unchanged.
+
+**What's in `platform/`:** the charts are forked from
+[`ocp-app-platform-demo-helm`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-helm) tag
+`v1.4.5` and [`…-developer-hub-config`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-developer-hub-config)
+(`3c0f874`), the versions the RHDP demo runs, and trimmed down to what the two templates need:
+
+- **Removed:** Dev Spaces, OpenVSX, image puller, Jira stub, Lightspeed/MCP, orchestrator,
+  Serverless, AMQ Streams, Service Mesh, web terminal, the Parasol Insurance app, infra-app-of-apps,
+  and the RHDH plugins that went with them (Lightspeed, MCP, orchestrator, notifications, scorecard,
+  Jira, bulk import).
+- **Root values:** only repo URL, revision, apps domain, API URL and one password.
+  Hostnames and per-service secrets (Keycloak clients, TPA/SonarQube databases, webhook token) are
+  derived from them in `app-of-apps/templates/_helpers.tpl`.
+- **Smaller changes:** GitLab imports no repos and creates no Dev Spaces OAuth app. Vault no longer
+  seeds orchestrator, Kafka or LiteLLM secrets but does seed the Quarkus pipelines' webhook token
+  (same path as on RHDP). The OAuth chart no longer expects RHDP's `htpasswd` secret
+  (`extraIdentityProviders`). Images from the internal registry (`openshift/cli`,
+  `openshift/postgresql`) are replaced with their `registry.redhat.io` equivalents, also in the
+  Quarkus template, because the internal registry has no storage on many fresh clusters.
+- **Not there on a fresh cluster:** the Quarkus component's **Open in Dev Spaces** link leads
+  nowhere and it has no Jira card. Both stay in the template, so it still works on RHDP.
+
 ## Repository layout
 
 | Path | Content |
@@ -216,6 +280,9 @@ GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 | `prerequisites/operator/` | CloudNativePG Subscription |
 | `templates/` | Catalog Location plus the RHDH templates `postgres-database` (skeleton = the GitOps repo of each DB) and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
 | `scripts/` | `check-environment`, `publish-template`, `test-order`, `verify-db`, `cleanup`; for the Quarkus app `test-app`, `promote-app`, `cleanup-app`; shared `lib.sh` |
+| `platform/bootstrap/` | Fresh cluster: GitOps operator, Argo CD settings, root Application, `bootstrap.sh` |
+| `platform/charts/` | Fresh cluster: root chart `app-of-apps` and one chart per component, incl. `self-service-addon` |
+| `platform/catalog/` | Fresh cluster: System `parasol-insurance` (on RHDP it comes from the demo's templates repo) |
 | `images/` | Screenshots used in this README |
 
 ## Design decisions

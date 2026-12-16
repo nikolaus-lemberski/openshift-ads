@@ -1,0 +1,240 @@
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: dynamic-plugins
+  namespace: rhdh
+  labels:
+    app.kubernetes.io/name: backstage
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  dynamic-plugins.yaml: |
+    includes:
+      - dynamic-plugins.default.yaml
+    plugins:
+      # Disable the quickstart plugin (enabled by default) to avoid distracting people on initial sign-in
+      - package: ./dynamic-plugins/dist/red-hat-developer-hub-backstage-plugin-quickstart
+        disabled: true
+
+      # Kubernetes
+      - package: ./dynamic-plugins/dist/backstage-plugin-kubernetes-backend-dynamic
+        disabled: false
+      - package: ./dynamic-plugins/dist/backstage-plugin-kubernetes
+        disabled: false
+      - package: ./dynamic-plugins/dist/backstage-community-plugin-topology
+        disabled: false
+
+      # Tekton
+      - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-tekton:bs_1.45.3__3.33.3
+        disabled: false
+        pluginConfig:
+          dynamicPlugins:
+            frontend:
+              backstage-community.plugin-tekton:
+                mountPoints:
+                - config:
+                    if:
+                      allOf:
+                      - isTektonCIAvailable
+                    layout:
+                      gridColumn: 1 / -1
+                      gridRowStart: 1
+                  importName: TektonCI
+                  mountPoint: entity.page.ci/cards
+      # Keycloak
+      - package: ./dynamic-plugins/dist/backstage-community-plugin-catalog-backend-module-keycloak-dynamic
+        disabled: false
+
+      # Argo CD
+      - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-backstage-plugin-argo-cd-backend:bs_1.45.3__4.6.0
+        disabled: false
+      - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-argocd:bs_1.45.3__2.4.4
+        disabled: false
+      - package: oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/roadiehq-scaffolder-backend-argocd:bs_1.45.3__1.8.1
+        disabled: false
+        
+      # GitLab
+      - package: ./dynamic-plugins/dist/backstage-plugin-scaffolder-backend-module-gitlab-dynamic
+        disabled: false
+      - package: ./dynamic-plugins/dist/backstage-plugin-catalog-backend-module-gitlab-dynamic
+        disabled: false
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab:bs_1.45.3__6.13.0'
+        integrity: 'sha256:36b15f74c207839bd59de964030867b5ef7cfadb80fadf38b87d401c7aac5cf1'
+        disabled: false
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab-backend:bs_1.45.3__6.13.0'
+        integrity: 'sha256:0c5b9ade408c824e957a683e808195177936c58928cd0ee25724079abff53cda'
+        disabled: false
+
+      # Header customisation via global header plugin
+      - disabled: false
+        package: ./dynamic-plugins/dist/red-hat-developer-hub-backstage-plugin-global-header
+        pluginConfig:
+          app:
+            sidebar:
+              search: false
+              settings: false
+          dynamicPlugins:
+            frontend:
+              default.main-menu-items:
+                menuItems:
+                  default.create:
+                    title: ''
+              red-hat-developer-hub.backstage-plugin-global-header:
+                mountPoints:
+                  - mountPoint: application/header
+                    importName: GlobalHeader
+                    config:
+                      position: above-main-content
+                  - mountPoint: global.header/component
+                    importName: SearchComponent
+                    config:
+                      priority: 100
+                  - mountPoint: global.header/component
+                    importName: Spacer
+                    config:
+                      priority: 99
+                      props:
+                        growFactor: 0
+                  - mountPoint: global.header/component
+                    importName: HeaderIconButton
+                    config:
+                      priority: 90
+                      props:
+                        title: Self-service
+                        icon: add
+                        to: create
+                  - mountPoint: global.header/component
+                    importName: StarredDropdown
+                    config:
+                      priority: 85
+                  - mountPoint: global.header/component
+                    importName: ApplicationLauncherDropdown
+                    config:
+                      priority: 82
+                  - mountPoint: global.header/component
+                    importName: SupportButton
+                    config:
+                      priority: 80
+                  # - mountPoint: global.header/component
+                  #   importName: NotificationButton
+                  #   config:
+                  #     priority: 70
+                  - mountPoint: global.header/component
+                    importName: Divider
+                    config:
+                      priority: 50
+                  - mountPoint: global.header/component
+                    importName: ProfileDropdown
+                    config:
+                      priority: 10
+                  - mountPoint: global.header/profile
+                    importName: MenuItemLink
+                    config:
+                      priority: 100
+                      props:
+                        title: Settings
+                        link: /settings
+                        icon: manageAccounts
+                  - mountPoint: global.header/profile
+                    importName: LogoutButton
+                    config:
+                      priority: 10
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Documentation
+                      priority: 150
+                      props:
+                        title: Developer Hub
+                        icon: developerHub
+                        link: https://docs.redhat.com/en/documentation/red_hat_developer_hub
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Documentation
+                      priority: 140
+                      props:
+                        title: OpenShift
+                        icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 38" xmlns:v="https://vecta.io/nano"><rect x="1" y="1" width="36" height="36" rx="9"/><path d="M28 2.25A7.76 7.76 0 0 1 35.75 10v18A7.76 7.76 0 0 1 28 35.75H10A7.76 7.76 0 0 1 2.25 28V10A7.76 7.76 0 0 1 10 2.25h18M28 1H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9h0z" fill="#4d4d4d"/><path d="M10.099 22.19c-.239 0-.467-.138-.571-.371-.14-.314.002-.685.317-.825l2.74-1.221c.313-.139.684.001.825.317s-.002.685-.317.825l-2.74 1.221a.63.63 0 0 1-.254.054zm-1.268 3.3c-.239 0-.468-.138-.571-.371-.14-.315.002-.685.317-.825l2.741-1.22a.63.63 0 0 1 .825.317c.14.315-.002.685-.317.825l-2.741 1.22a.63.63 0 0 1-.254.054zm17.597-10.57c-.239 0-.468-.138-.571-.371-.14-.315.002-.685.317-.825l2.741-1.221a.63.63 0 0 1 .825.317c.14.315-.002.685-.317.825l-2.741 1.221a.63.63 0 0 1-.254.054zm-1.267 3.301c-.239 0-.467-.138-.571-.371-.14-.314.002-.685.317-.825l2.74-1.221a.63.63 0 0 1 .825.317c.14.314-.002.685-.317.825l-2.74 1.221a.63.63 0 0 1-.254.054z" fill="#fff"/><path d="M18.951 28.634a9.59 9.59 0 0 1-6.122-2.218c-.266-.22-.303-.613-.083-.88s.612-.303.88-.083c2.469 2.041 5.821 2.499 8.748 1.197a8.33 8.33 0 0 0 4.964-7.303c.015-.345.293-.654.65-.598.345.015.612.306.598.65-.156 3.68-2.342 6.896-5.704 8.393a9.65 9.65 0 0 1-3.931.841zm-8.977-9.407c-.009 0-.019 0-.028-.001-.345-.016-.611-.308-.596-.652a9.58 9.58 0 0 1 5.703-8.366c3.363-1.496 7.215-.969 10.053 1.377.266.22.303.613.083.88s-.613.304-.88.083a8.33 8.33 0 0 0-8.748-1.197 8.34 8.34 0 0 0-4.963 7.28c-.015.335-.291.597-.624.597z" fill="#e00"/></svg>'
+                        link: https://docs.redhat.com/en/documentation/openshift_container_platform/4.20
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Documentation
+                      priority: 130
+                      props:
+                        title: OpenShift GitOps
+                        icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 38" xmlns:v="https://vecta.io/nano"><path d="M28 37a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18z" fill="#fff"/><path d="M28 2.25A7.76 7.76 0 0 1 35.75 10v18A7.76 7.76 0 0 1 28 35.75H10A7.76 7.76 0 0 1 2.25 28V10A7.76 7.76 0 0 1 10 2.25h18M28 1H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9h0z" fill="#e0e0e0"/><path d="M28 17.375c-.497 0-.957.146-1.353.387l-1.409-1.409c.241-.396.387-.856.387-1.353A2.63 2.63 0 0 0 23 12.375 2.63 2.63 0 0 0 20.375 15c0 1.231.855 2.259 2 2.541v4.917c-1.145.282-2 1.311-2 2.541A2.63 2.63 0 0 0 23 27.625 2.63 2.63 0 0 0 25.625 25c0-1.231-.855-2.259-2-2.541v-4.917a2.6 2.6 0 0 0 .728-.304l1.409 1.409c-.241.396-.387.856-.387 1.353A2.63 2.63 0 0 0 28 22.625 2.63 2.63 0 0 0 30.625 20 2.63 2.63 0 0 0 28 17.375zM21.625 15A1.38 1.38 0 0 1 23 13.625 1.38 1.38 0 0 1 24.375 15 1.38 1.38 0 0 1 23 16.375 1.38 1.38 0 0 1 21.625 15zm2.75 10A1.38 1.38 0 0 1 23 26.375 1.38 1.38 0 0 1 21.625 25 1.38 1.38 0 0 1 23 23.625 1.38 1.38 0 0 1 24.375 25zM28 21.375A1.38 1.38 0 0 1 26.625 20 1.38 1.38 0 0 1 28 18.625 1.38 1.38 0 0 1 29.375 20 1.38 1.38 0 0 1 28 21.375z" fill="#ed0000"/><path d="M21.25 19.012a4.4 4.4 0 0 1-.874-.511c-.277-.208-.668-.152-.875.123s-.152.668.123.875a5.59 5.59 0 0 0 1.126.657.61.61 0 0 0 .25.053c.24 0 .47-.14.572-.375.139-.316-.006-.685-.322-.822zM23 9.375c-3.102 0-5.625 2.523-5.625 5.625v6a4.34 4.34 0 0 1-1.75 3.5c-.276.207-.332.6-.125.875.123.164.311.25.5.25.131 0 .263-.041.375-.125a5.58 5.58 0 0 0 2.25-4.5v-6A4.38 4.38 0 0 1 23 10.625 4.38 4.38 0 0 1 27.375 15a4.44 4.44 0 0 1-.087.876c-.068.338.15.668.488.736a.62.62 0 0 0 .736-.488A5.7 5.7 0 0 0 28.624 15c0-3.102-2.523-5.625-5.625-5.625zM12.477 23.458c-.244-.244-.641-.244-.885 0a.63.63 0 0 0 0 .885l.991.99c-2.214-.214-3.957-2.064-3.957-4.333A4.38 4.38 0 0 1 13 16.625a4.34 4.34 0 0 1 2.624.874c.278.209.669.152.875-.123s.152-.668-.123-.875c-.979-.736-2.146-1.126-3.376-1.126-3.102 0-5.625 2.523-5.625 5.625 0 2.917 2.232 5.321 5.078 5.597l-.861.861a.63.63 0 0 0 0 .885c.122.122.282.183.442.183s.32-.061.442-.183l2-2a.63.63 0 0 0 0-.885l-2-2z"/></svg>'
+                        link: https://docs.redhat.com/en/documentation/red_hat_openshift_gitops/1.19
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Documentation
+                      priority: 120
+                      props:
+                        title: OpenShift Pipelines
+                        icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 38" xmlns:v="https://vecta.io/nano"><path d="M28 1H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9h0z" fill="#fff"/><path d="M28 2.25A7.76 7.76 0 0 1 35.75 10v18A7.76 7.76 0 0 1 28 35.75H10A7.76 7.76 0 0 1 2.25 28V10A7.76 7.76 0 0 1 10 2.25h18M28 1H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9h0z" fill="#e0e0e0"/><path d="M30.442 17.558c-.244-.244-.641-.244-.885 0l-.966.966c-.17-3.486-2.16-6.581-5.314-8.148a.62.62 0 0 0-.838.281c-.153.31-.027.685.281.838 2.704 1.343 4.423 3.979 4.615 6.958l-.895-.895c-.244-.244-.641-.244-.885 0a.63.63 0 0 0 0 .885l2 2c.122.122.282.183.442.183s.32-.061.442-.183l2-2a.63.63 0 0 0 0-.885zm-19.506-1.933a.62.62 0 0 1-.278-.065c-.309-.153-.435-.528-.281-.838a9.72 9.72 0 0 1 4.21-4.277c.309-.158.685-.037.843.269s.038.684-.269.843a8.45 8.45 0 0 0-3.665 3.723c-.109.22-.33.347-.56.347zM15 27.689a.62.62 0 0 1-.278-.065 9.71 9.71 0 0 1-4.346-4.346c-.153-.31-.027-.685.281-.838s.685-.028.838.281a8.44 8.44 0 0 0 3.783 3.783c.309.153.435.528.281.838-.109.22-.33.347-.56.347zm8.128-.064c-.227 0-.445-.123-.557-.338-.158-.307-.038-.684.269-.843a8.45 8.45 0 0 0 3.665-3.723.62.62 0 0 1 .838-.281c.309.153.435.528.281.838a9.72 9.72 0 0 1-4.21 4.277.63.63 0 0 1-.286.069z" fill="#e00"/><path d="M19 12.625A2.63 2.63 0 0 1 16.375 10 2.63 2.63 0 0 1 19 7.375 2.63 2.63 0 0 1 21.625 10 2.63 2.63 0 0 1 19 12.625zm0-4A1.38 1.38 0 0 0 17.625 10 1.38 1.38 0 0 0 19 11.375 1.38 1.38 0 0 0 20.375 10 1.38 1.38 0 0 0 19 8.625zm-9 13A2.63 2.63 0 0 1 7.375 19 2.63 2.63 0 0 1 10 16.375 2.63 2.63 0 0 1 12.625 19 2.63 2.63 0 0 1 10 21.625zm0-4A1.38 1.38 0 0 0 8.625 19 1.38 1.38 0 0 0 10 20.375 1.38 1.38 0 0 0 11.375 19 1.38 1.38 0 0 0 10 17.625zm9 13A2.63 2.63 0 0 1 16.375 28 2.63 2.63 0 0 1 19 25.375 2.63 2.63 0 0 1 21.625 28 2.63 2.63 0 0 1 19 30.625zm0-4A1.38 1.38 0 0 0 17.625 28 1.38 1.38 0 0 0 19 29.375 1.38 1.38 0 0 0 20.375 28 1.38 1.38 0 0 0 19 26.625z"/></svg>'
+                        link: https://docs.redhat.com/en/documentation/red_hat_openshift_pipelines/1.21
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Developer Tools
+                      priority: 100
+                      props:
+                        title: Developer Hub Local
+                        icon: developerHub
+                        link: https://github.com/redhat-developer/rhdh-local
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Developer Tools
+                      priority: 80
+                      props:
+                        title: GitLab
+                        icon: '<svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><title>file_type_gitlab</title><polygon points="16 28.896 16 28.896 21.156 13.029 10.844 13.029 16 28.896" style="fill:#e24329"/><polygon points="16 28.896 10.844 13.029 3.619 13.029 16 28.896" style="fill:#fc6d26"/><path d="M3.619,13.029h0L2.052,17.851a1.067,1.067,0,0,0,.388,1.193L16,28.9,3.619,13.029Z" style="fill:#fca326"/><path d="M3.619,13.029h7.225L7.739,3.473a.534.534,0,0,0-1.015,0L3.619,13.029Z" style="fill:#e24329"/><polygon points="16 28.896 21.156 13.029 28.381 13.029 16 28.896" style="fill:#fc6d26"/><path d="M28.381,13.029h0l1.567,4.822a1.067,1.067,0,0,1-.388,1.193L16,28.9,28.381,13.029Z" style="fill:#fca326"/><path d="M28.381,13.029H21.156l3.105-9.557a.534.534,0,0,1,1.015,0l3.105,9.557Z" style="fill:#e24329"/></svg>'
+                        link: https://gitlab-gitlab.{{ .Values.cluster.subdomain }}
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Developer Tools
+                      priority: 80
+                      props:
+                        title: Quay
+                        icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 38 38" xmlns:v="https://vecta.io/nano"><rect x="1" y="1" width="36" height="36" rx="9"/><path d="M28 2.25A7.76 7.76 0 0 1 35.75 10v18A7.76 7.76 0 0 1 28 35.75H10A7.76 7.76 0 0 1 2.25 28V10A7.76 7.76 0 0 1 10 2.25h18M28 1H10a9 9 0 0 0-9 9v18a9 9 0 0 0 9 9h18a9 9 0 0 0 9-9V10a9 9 0 0 0-9-9h0z" fill="#4d4d4d"/><path d="M15.5 29.525c-.103 0-.207-.025-.303-.079-.302-.167-.41-.548-.243-.85l3.5-6.3c.167-.302.545-.411.85-.243s.41.548.242.85l-3.5 6.3c-.114.206-.327.321-.547.321z" fill="#e00"/><path d="M15.5 29.525c-.22 0-.433-.116-.547-.321l-5.5-9.9c-.105-.189-.105-.418 0-.607l5.5-9.9c.168-.301.549-.409.85-.243s.41.548.243.85L10.715 19l5.332 9.596c.167.302.059.683-.243.85-.096.053-.201.079-.303.079z" fill="#fff"/><path d="M22.499 29.525a.62.62 0 0 1-.303-.079c-.302-.167-.41-.548-.242-.85l5.5-9.9c.166-.302.546-.411.85-.243s.41.548.242.85l-5.5 9.9a.62.62 0 0 1-.547.321zm-3.498-13.5c-.22 0-.433-.116-.547-.321l-3.5-6.3c-.167-.302-.059-.683.243-.85s.682-.059.85.243l3.5 6.3c.168.302.06.683-.242.85a.63.63 0 0 1-.303.079z" fill="#e00"/><path d="M22.501 29.525c-.22 0-.433-.116-.547-.321l-5.5-9.9c-.105-.189-.105-.418 0-.607l5.5-9.9c.166-.302.546-.41.85-.243s.41.548.242.85L17.715 19l5.331 9.596c.168.302.06.683-.242.85-.097.053-.2.079-.303.079z" fill="#fff"/><path d="M28.001 19.625c-.22 0-.433-.116-.547-.321l-5.5-9.9c-.168-.302-.06-.683.242-.85s.682-.059.85.243l5.5 9.9c.168.302.06.683-.242.85-.097.053-.2.079-.303.079z" fill="#e00"/></svg>'
+                        link: https://quay.{{ .Values.cluster.subdomain }}
+                  - mountPoint: global.header/application-launcher
+                    importName: MenuItemLink
+                    config:
+                      section: Developer Tools
+                      priority: 80
+                      props:
+                        title: SonarQube
+                        icon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -193.5 512 512" preserveAspectRatio="xMidYMid" xmlns:v="https://vecta.io/nano"><path d="M269.001 99.313c-8.397 5.706-19.864 3.517-25.574-4.88s-3.517-19.869 4.88-25.587c8.393-5.706 19.864-3.513 25.574 4.884s3.526 19.869-4.88 25.583m11.395-30.011c-8.154-12.017-24.514-15.125-36.518-6.962-12.012 8.163-15.129 24.518-6.962 36.522 7.222 10.637 20.861 14.282 32.221 9.33l10.173 16.522 8.073-5.485-10.168-16.522c8.789-8.742 10.415-22.781 3.181-33.405M0 106.127c3.781 2.044 9.606 3.577 16.147 3.577 14.307 0 21.563-6.847 21.563-16.249-.102-7.256-3.986-12.059-13.49-15.329-6.132-2.044-8.073-3.372-8.073-5.723 0-2.453 2.146-3.986 5.927-3.986 4.19 0 8.584 1.635 10.833 2.759l2.657-10.628c-3.066-1.533-8.176-2.964-14.001-2.964-12.366 0-20.337 7.052-20.337 16.454-.102 5.825 3.883 11.446 14.307 14.921 5.723 1.84 7.256 3.168 7.256 5.723s-1.942 4.088-6.643 4.088c-4.599 0-10.526-1.942-13.388-3.679L0 106.127zm65.201 3.679c13.285 0 26.264-8.38 26.264-26.571 0-15.125-10.22-25.651-25.447-25.651-16.147 0-26.775 10.322-26.775 26.469s11.242 25.753 25.856 25.753h.102zm.204-11.139c-6.541 0-10.117-6.438-10.117-14.921 0-7.46 2.861-15.023 10.22-15.023 7.052 0 9.913 7.562 9.913 14.921 0 8.993-3.781 15.023-9.913 15.023h-.102zm30.557 10.015h15.534V79.863c0-1.431.102-2.861.511-3.883 1.124-2.861 3.679-5.825 7.971-5.825 5.621 0 7.869 4.394 7.869 10.833v27.695h15.534V79.148c0-14.716-7.665-21.563-17.884-21.563-8.38 0-13.388 4.803-15.432 8.073h-.307l-.715-6.949h-13.49c.204 4.497.409 9.709.409 15.943v34.031zm96.371-29.535c0-11.753-5.212-21.563-21.87-21.563-9.095 0-15.943 2.555-19.417 4.497l2.861 9.913c3.27-1.942 8.687-3.679 13.796-3.679 7.665 0 9.095 3.781 9.095 6.438v.613c-17.68 0-29.33 6.132-29.33 19.111 0 7.971 6.03 15.329 16.147 15.329 5.927 0 11.037-2.146 14.307-6.132h.307l.92 5.008h14.001c-.613-2.759-.818-7.358-.818-12.059V79.148zM177.31 90.491c0 .92-.102 1.84-.307 2.657-1.022 3.168-4.292 5.723-8.073 5.723-3.475 0-6.132-1.942-6.132-5.927 0-5.927 6.336-7.869 14.512-7.869v5.416zm22.279 18.191h15.534V83.44c0-1.329.102-2.453.307-3.475 1.022-4.905 4.905-7.869 10.628-7.869 1.737 0 2.964.204 4.19.409V57.891c-1.124-.204-1.84-.307-3.27-.307-4.905 0-10.935 3.066-13.49 10.424h-.409l-.613-9.3h-13.285c.307 4.292.409 9.095.409 16.454v33.52zm132.06-49.186h-8.993v30.25c0 1.737-.307 3.372-.818 4.599-1.635 4.088-5.825 8.278-11.855 8.278-8.073 0-11.037-6.438-11.037-15.84V59.497h-8.993v28.921c0 17.271 9.3 21.665 17.067 21.665 8.789 0 14.103-5.212 16.351-9.198h.204l.511 8.073h7.971c-.307-3.883-.409-8.38-.409-13.592V59.497zm9.811 36.688c0 4.394-.102 9.402-.409 12.774h7.767l.511-8.176h.204c3.781 6.541 9.402 9.3 16.556 9.3 11.037 0 22.279-8.789 22.279-26.571 0-14.921-8.584-25.14-20.848-25.14-7.971 0-13.694 3.475-16.862 8.993h-.204V36.4h-8.993v59.784zm8.993-15.943a14.1 14.1 0 0 1 .511-3.781c1.737-6.745 7.46-11.037 13.592-11.037 9.606 0 14.716 8.482 14.716 18.497 0 11.344-5.519 19.008-15.023 19.008-6.438 0-11.753-4.292-13.49-10.526-.204-1.022-.307-2.146-.307-3.27v-8.891zm83.8 5.621c.204-1.022.307-2.351.307-4.19 0-9.095-4.19-23.301-20.337-23.301-14.41 0-23.301 11.753-23.301 26.673 0 14.818 9.198 24.936 24.323 24.936 7.869 0 13.388-1.737 16.556-3.168l-1.635-6.438c-3.27 1.431-7.256 2.555-13.694 2.555-8.993 0-16.658-5.008-16.862-17.067h34.644zm-34.542-6.438c.715-6.234 4.599-14.614 13.796-14.614 10.015 0 12.468 8.891 12.366 14.614h-26.162z" fill="#070707"/><path d="M496.694 108.787h-6.285c0-50.625-41.772-91.81-93.113-91.81v-6.285c54.811 0 99.398 43.995 99.398 98.095zm4.343-33.767c-7.541-31.757-33.277-58.264-65.546-67.53l1.448-5.037c34.057 9.781 61.219 37.783 69.191 71.354l-5.093 1.214zm7.077-29.803c-7.775-16.956-21.035-31.745-37.306-41.636L472.984 0c16.99 10.33 30.808 25.758 38.932 43.467l-3.803 1.75z" fill="#499cd2"/></svg>'
+                        link: https://sonarqube-sonarqube.{{ .Values.cluster.subdomain }}
+
+      # SonarQube plugin
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-sonarqube:bs_1.45.3__0.21.0'
+        disabled: false
+      - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/backstage-community-plugin-sonarqube-backend:bs_1.45.3__0.15.0'
+        disabled: false
+
+      # Quay plugin
+      - package: ./dynamic-plugins/dist/backstage-community-plugin-quay
+        disabled: false
+        pluginConfig:
+          dynamicPlugins:
+            frontend:
+              backstage-community.plugin-quay:
+                mountPoints:
+                  - mountPoint: entity.page.image-registry/cards
+                    importName: QuayPage
+                    config:
+                      layout:
+                        gridColumn: 1 / -1
+                      if:
+                        allOf:
+                          - isKind: component
+                entityTabs:
+                  - path: /image-registry
+                    title: Image Registry
+                    mountPoint: entity.page.image-registry

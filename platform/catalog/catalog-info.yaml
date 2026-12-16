@@ -1,0 +1,9 @@
+# Catalog entities the templates refer to (on the RHDP demo they come from rhdh/rhdh-templates).
+# Published to GitLab rhdh/platform-catalog by the self-service-addon job.
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: parasol-insurance
+  description: Parasol Insurance claims management platform
+spec:
+  owner: devteam1
