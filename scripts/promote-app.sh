@@ -15,6 +15,16 @@ for a in "${@:3}"; do [[ "$a" == --release ]] && RELEASE=true || GROUP="$a"; don
 ID="$(gitlab_project_id "$GROUP/$NAME")"
 [[ -n "$ID" ]] || { echo "ERROR: GitLab project $GROUP/$NAME not found" >&2; exit 1; }
 
+# GitLab fires the tag/release webhook once; if the EventListener isn't up yet (right after
+# test-app.sh) the event is lost. Wait for it first.
+el_ready() { [[ "$(oc get eventlistener "${NAME}-listener" -n "${NAME}-dev" \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null)" == True ]]; }
+if ! el_ready; then
+  echo "==> Waiting for EventListener ${NAME}-dev/${NAME}-listener (max 10 min)"
+  for _ in $(seq 60); do el_ready && break; sleep 10; done
+  el_ready || { echo "ERROR: EventListener ${NAME}-listener not ready - tag/release webhook would be lost" >&2; exit 1; }
+fi
+
 if [[ "$RELEASE" == true ]]; then
   gitlab_api "/projects/$ID/releases" -X POST --data-urlencode "tag_name=$TAG" --data-urlencode "ref=main" \
     --data-urlencode "name=$TAG" --data-urlencode "description=Release $TAG" \
