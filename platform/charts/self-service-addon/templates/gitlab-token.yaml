@@ -3,6 +3,10 @@ apiVersion: external-secrets.io/v1beta1
 kind: ExternalSecret
 metadata:
   name: gitlab-token
+  annotations:
+    # before the publish job, so a failed apply (e.g. ESO webhook not up yet) fails the sync
+    # and Argo CD retries, instead of the job waiting forever for the secret
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   refreshInterval: 5m
   secretStoreRef:

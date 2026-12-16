@@ -11,10 +11,6 @@ spec:
     - name: IMAGE
       type: string
       description: Full image reference (registry/org/name@sha256:digest)
-    - name: CLI_SERVER
-      type: string
-      description: TAS cli-server URL for downloading cosign
-      default: "https://cli-server-trusted-artifact-signer.${{ values.cluster_subdomain }}"
     - name: TUF_URL
       type: string
       description: TUF mirror URL for cosign initialize
@@ -37,7 +33,8 @@ spec:
         secretName: cosign-public-key
   steps:
     - name: wait
-      image: registry.access.redhat.com/ubi9-minimal:latest
+      # cosign v2 from Red Hat (RHTAS 1.5 has no cli-server to download it from anymore)
+      image: registry.redhat.io/rhtas/cosign-rhel9:1.3.2
       volumeMounts:
         - name: cosign-public-key
           mountPath: /etc/cosign
@@ -47,20 +44,14 @@ spec:
         set -euo pipefail
         unset SSL_CERT_DIR
 
-        microdnf install -y gzip --nodocs && microdnf clean all
-
-        echo "Installing cosign from cli-server..."
-        curl -sL "$(params.CLI_SERVER)/clients/linux/cosign-amd64.gz" | gunzip > /tmp/cosign
-        chmod +x /tmp/cosign
-
         echo "Initializing TUF root..."
         export TUF_ROOT=/tmp/tuf
-        /tmp/cosign initialize --mirror="$(params.TUF_URL)" --root="$(params.TUF_URL)/root.json"
+        cosign initialize --mirror="$(params.TUF_URL)" --root="$(params.TUF_URL)/root.json"
 
         echo "Waiting for PipelineRun attestation on $(params.IMAGE)..."
         ELAPSED=0
         while [ "$ELAPSED" -lt "$(params.TIMEOUT)" ]; do
-          if /tmp/cosign verify-attestation \
+          if cosign verify-attestation \
             --key /etc/cosign/cosign.pub \
             --rekor-url "$(params.REKOR_URL)" \
             --type slsaprovenance \
