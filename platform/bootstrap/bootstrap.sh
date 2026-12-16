@@ -87,7 +87,7 @@ PASSWORD="$(oc get applications.argoproj.io app-of-apps -n openshift-gitops \
 if [[ -n "$PASSWORD" ]]; then
   echo "   keeping the password of the existing installation"
 else
-  PASSWORD="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)"
+  PASSWORD="$(set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)"   # tr gets SIGPIPE
 fi
 
 # Optional values for clusters that are not empty (e.g. RHDP clusters with an "SSO" option):
