@@ -147,6 +147,8 @@ so template changes reach RHDH with the next `git push`.
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
   it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
   (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
+  OpenShift GitOps 1.23 ships Helm 4, which rejects the TPA chart's external schema `$ref`, so
+  the TPA Application sets `helm.skipSchemaValidation`.
 - **Quarkus template:** no **Open in Dev Spaces** link, `jira/project-key` annotation or devfile
   (Dev Spaces and Jira aren't installed).
 
@@ -381,10 +383,17 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
   (`gitlab/root-user-personal-token`) and RHDH API token (`rhdh/backend-secret`) at run time.
   Override them with `GITLAB_TOKEN` / `RHDH_TOKEN`.
 - **Installations from before the rename** (`self-service-addon`, `rhdh/postgres-self-service`):
-  Argo CD replaces the app with `template-publisher` on the next sync. Then run
-  `oc delete namespace self-service-addon` and delete the GitLab repo `rhdh/postgres-self-service`,
-  otherwise RHDH lists every template twice. Databases ordered before keep the old
-  `app.kubernetes.io/part-of` label (informational only).
+  Argo CD replaces the app with `template-publisher` on the next sync. Then clean up by hand:
+  - Delete the GitLab repo `rhdh/postgres-self-service` and run `oc delete namespace
+    self-service-addon`. While the old repo exists, RHDH keeps serving the templates from it
+    ("conflicting entityRef" in the log) and ignores the new repo. The new one takes over within
+    ~5 min of the deletion.
+  - Pruning the old app deletes the CloudNativePG Subscription that the new app recreates. OLM then
+    shows `ResolutionFailed` ("clusterserviceversion ... is not referenced by a subscription") and
+    stops updating the operator. Fix: `oc delete csv -n openshift-operators -l
+    operators.coreos.com/cloudnative-pg.openshift-operators`. OLM reinstalls it within a minute;
+    the CRDs and running databases stay.
+  - Databases ordered before keep the old `app.kubernetes.io/part-of` label (informational only).
 - **Don't reuse a name you just deleted.** Deleting a database removes its data, but the namespace
   stays `Terminating` for 15+ min (OLM and the Pipelines operator keep copying objects into it).
 - **Maintaining the templates:** cluster-specific values use the `{{ gitlab_host }}`,
