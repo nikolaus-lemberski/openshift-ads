@@ -149,6 +149,9 @@ so template changes reach RHDH with the next `git push`.
   (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
   OpenShift GitOps 1.23 ships Helm 4, which rejects the TPA chart's external schema `$ref`, so
   the TPA Application sets `helm.skipSchemaValidation`.
+  Tekton Chains in OpenShift Pipelines 1.25 only reads registry credentials from a ServiceAccount's
+  `secrets`, not its `imagePullSecrets`, so the Quarkus template links `quay-push-secret` in both
+  (otherwise attestation uploads to Quay fail with `UNAUTHORIZED` and Conforma times out).
 - **Quarkus template:** no **Open in Dev Spaces** link, `jira/project-key` annotation or devfile
   (Dev Spaces and Jira aren't installed).
 
