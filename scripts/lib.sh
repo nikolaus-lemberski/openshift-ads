@@ -8,13 +8,12 @@ detect_env() {
   APPS_DOMAIN="${APPS_DOMAIN:-$(oc get ingresses.config.openshift.io cluster -o jsonpath='{.spec.domain}')}"
   GITLAB_HOST="${GITLAB_HOST:-gitlab-gitlab.${APPS_DOMAIN}}"
   RHDH_HOST="${RHDH_HOST:-backstage-developer-hub-rhdh.${APPS_DOMAIN}}"
-  ARGOCD_HOST="${ARGOCD_HOST:-rhdh-gitops-server-rhdh-gitops.${APPS_DOMAIN}}"
   RHDH_GITOPS_NAMESPACE="${RHDH_GITOPS_NAMESPACE:-rhdh-gitops}"
   if [[ -z "${GITLAB_TOKEN:-}" ]]; then
     GITLAB_TOKEN="$(oc get secret root-user-personal-token -n gitlab -o jsonpath='{.data.token}' | base64 -d)"
   fi
   [[ -n "$APPS_DOMAIN" && -n "$GITLAB_TOKEN" ]] || { echo "ERROR: could not detect cluster settings / GitLab token" >&2; return 1; }
-  export APPS_DOMAIN GITLAB_HOST RHDH_HOST ARGOCD_HOST RHDH_GITOPS_NAMESPACE
+  export APPS_DOMAIN GITLAB_HOST RHDH_HOST RHDH_GITOPS_NAMESPACE
 }
 
 gitlab_api() {   # gitlab_api <path> [curl args...]
@@ -80,17 +79,46 @@ render_placeholders() {   # render_placeholders <dir>  - replaces {{ gitlab_host
   fi
 }
 
-gitlab_commit_file() {   # gitlab_commit_file <group/project> <repo-path> <local-file> <message>
-  local id; id="$(gitlab_project_id "$1")"
-  [[ -n "$id" ]] || { echo "ERROR: project $1 not found" >&2; return 1; }
-  python3 - "$2" "$3" "$4" > "${TMPDIR:-/tmp}/gl-commit.$$.json" <<'PY'
-import json, sys
-path, local, msg = sys.argv[1:4]
-print(json.dumps({"branch": "main", "commit_message": msg,
-                  "actions": [{"action": "update", "file_path": path, "content": open(local).read()}]}))
-PY
-  gitlab_api "/projects/$id/repository/commits" -X POST -H "Content-Type: application/json" \
-    --data @"${TMPDIR:-/tmp}/gl-commit.$$.json" \
-    | python3 -c 'import sys,json; d=json.load(sys.stdin); print("    commit", d.get("short_id") or d)'
-  rm -f "${TMPDIR:-/tmp}/gl-commit.$$.json"
+# --- RHDH API (token: RHDH_TOKEN or the demo's backend-secret, an api-clients static token) ---
+
+rhdh_token() {
+  RHDH_TOKEN="${RHDH_TOKEN:-$(oc get secret backend-secret -n rhdh -o jsonpath='{.data.BACKEND_SECRET}' 2>/dev/null | base64 -d || true)}"
+}
+
+rhdh() {   # rhdh <path> [curl args...]
+  local p="$1"; shift
+  curl -sk -H "Authorization: Bearer ${RHDH_TOKEN}" -H 'Content-Type: application/json' "https://${RHDH_HOST}${p}" "$@"
+}
+
+rhdh_run_task() {   # rhdh_run_task <json body>  - starts a scaffolder task, waits, prints step results
+  local id status
+  [[ -n "$RHDH_TOKEN" ]] || { echo "ERROR: no RHDH token (set RHDH_TOKEN)" >&2; return 1; }
+  id="$(rhdh /api/scaffolder/v2/tasks -X POST -d "$1" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')"
+  echo "==> Task $id  (https://${RHDH_HOST}/create/tasks/$id)"
+  for _ in $(seq 1 60); do
+    status="$(rhdh "/api/scaffolder/v2/tasks/$id" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status"))')"
+    [[ "$status" =~ ^(completed|failed|cancelled)$ ]] && break
+    sleep 3
+  done
+  rhdh "/api/scaffolder/v2/tasks/$id/events" | python3 -c '
+import sys, json
+for e in json.load(sys.stdin):
+    b = e.get("body", {})
+    if b.get("status") in ("completed", "failed") or e.get("type") == "completion":
+        print("   ", b.get("stepId", "-"), b.get("status", ""), b.get("message", "")[:300].replace("\n", " "))'
+  echo "==> Status: $status"
+  [[ "$status" == completed ]]
+}
+
+rhdh_unregister_locations() {   # rhdh_unregister_locations <substring of location target>
+  [[ -n "$RHDH_TOKEN" ]] || { echo "    (no RHDH token - skipping catalog cleanup)"; return 0; }
+  rhdh /api/catalog/locations | python3 -c 'import sys,json
+needle=sys.argv[1]
+for l in json.load(sys.stdin):
+    d=l.get("data",l)
+    if needle in d.get("target",""): print(d["id"], d["target"])' "$1" \
+    | while read -r id target; do
+        rhdh "/api/catalog/locations/$id" -o /dev/null -X DELETE
+        echo "    catalog location removed: $target"
+      done
 }

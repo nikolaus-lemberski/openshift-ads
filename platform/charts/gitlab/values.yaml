@@ -58,16 +58,6 @@ postgresql:
   dbPassword: passw0rd
   dbName: gitlab_production
 
-cluster:
-  subdomain: 
-
-gitops:
-  namespace:
-  project: default
-
-quay:
-  host: 
-
 vault:
   name: vault
   namespace: vault

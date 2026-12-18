@@ -1,5 +1,4 @@
 nameOverride: "quay"
-fullnameOverride: ""
 
 namespace: openshift-operators
 

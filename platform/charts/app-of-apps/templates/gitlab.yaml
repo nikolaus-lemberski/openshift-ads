@@ -20,12 +20,6 @@ spec:
           value: ssh.{{ include "app-of-apps.gitlabHost" . }}
         - name: gitlab.host
           value: {{ include "app-of-apps.gitlabHost" . }}
-        - name: cluster.subdomain
-          value: {{ include "app-of-apps.subdomain" . }}
-        - name: gitops.namespace
-          value: {{ .Values.rhdhGitops.namespace }}
-        - name: quay.host
-          value: {{ include "app-of-apps.quayHost" . }}
         - name: vault.name
           value: {{ .Values.vault.name }}
         - name: vault.namespace

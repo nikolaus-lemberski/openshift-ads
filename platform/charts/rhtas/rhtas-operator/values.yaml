@@ -1,5 +1,3 @@
-nameOverride: ""
-
 name: rhtas-operator
 namespace: openshift-operators
 

@@ -13,28 +13,14 @@ detect_env
 
 [[ $# -gt 0 ]] || { echo "usage: $0 <name>... | --template"; exit 1; }
 
-RHDH_TOKEN="${RHDH_TOKEN:-$(oc get secret backend-secret -n rhdh -o jsonpath='{.data.BACKEND_SECRET}' 2>/dev/null | base64 -d || true)}"
-
-unregister_locations() {   # unregister_locations <substring of location target>
-  [[ -n "$RHDH_TOKEN" ]] || { echo "    (no RHDH token - skipping catalog cleanup)"; return 0; }
-  curl -sk -H "Authorization: Bearer ${RHDH_TOKEN}" "https://${RHDH_HOST}/api/catalog/locations" \
-    | python3 -c 'import sys,json
-needle=sys.argv[1]
-for l in json.load(sys.stdin):
-    d=l.get("data",l)
-    if needle in d.get("target",""): print(d["id"], d["target"])' "$1" \
-    | while read -r id target; do
-        curl -sk -o /dev/null -X DELETE -H "Authorization: Bearer ${RHDH_TOKEN}" "https://${RHDH_HOST}/api/catalog/locations/$id"
-        echo "    catalog location removed: $target"
-      done
-}
+rhdh_token
 
 for NAME in "$@"; do
   if [[ "$NAME" == "--template" ]]; then
     echo "==> Template repo rhdh/golden-path-templates"
     id="$(gitlab_project_id rhdh/golden-path-templates)"
     [[ -n "$id" ]] && gitlab_api "/projects/$id" -X DELETE >/dev/null && echo "    GitLab project deleted"
-    unregister_locations "/rhdh/golden-path-templates/"
+    rhdh_unregister_locations "/rhdh/golden-path-templates/"
     continue
   fi
   echo "==> Database $NAME"
@@ -46,6 +32,6 @@ for NAME in "$@"; do
     id="$(gitlab_project_id "$group/${NAME}-db-gitops")"
     if [[ -n "$id" ]]; then gitlab_api "/projects/$id" -X DELETE >/dev/null; echo "    GitLab project $group/${NAME}-db-gitops deleted"; fi
   done
-  unregister_locations "/${NAME}-db-gitops/"
+  rhdh_unregister_locations "/${NAME}-db-gitops/"
 done
 echo "==> Done (namespaces may stay 'Terminating' for a while - see README, Good to know)."

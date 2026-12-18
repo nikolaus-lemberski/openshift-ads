@@ -66,8 +66,7 @@ SSO Keycloak, so all prerequisites below are met:
 | Worker CPU | `16` |
 | Worker memory | `64Gi` |
 
-Why this size, measured on a single-node test cluster (32 CPU, 128 GiB) with everything
-installed except Developer Hub:
+Why this size (measured with everything installed except Developer Hub):
 
 | | CPU | Memory |
 |---|---|---|
@@ -79,9 +78,9 @@ The biggest requesters are ACS (10.5 CPU / 20 GiB: Central DB alone 4 CPU / 8 Gi
 (16.5 GiB: server and importer 8 GiB each). Single pods must fit on one node, so workers with
 8 or 16 GiB don't work, and 2 × 32 GiB is too tight once Developer Hub, the OpenShift pods on the
 workers and demo workloads (Maven builds, Quarkus app in 3 environments, Postgres clusters) come
-on top. Quay's Clair scanner is disabled: it isn't used (ACS scans) and its initial database load
-alone took 6 CPU / 28 GiB. A single node stays under the 250 pods per node limit only barely
-(~215 pods), another reason for multiple workers.
+on top. Quay's Clair scanner is disabled: ACS does the scanning, and Clair's initial database load
+alone takes 6 CPU / 28 GiB. With ~215 pods, a single node would also be close to the 250 pods per
+node limit.
 
 **Prerequisites** (the RHDP cluster above provides them, so they aren't part of `platform/`):
 
@@ -125,21 +124,17 @@ so template changes reach RHDH with the next `git push`.
 **What's in `platform/`:** the charts are forked from
 [`ocp-app-platform-demo-helm`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-helm) tag
 `v1.4.5` and [`…-developer-hub-config`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-developer-hub-config)
-(`3c0f874`) and trimmed down to what the two golden paths need:
+(`3c0f874`), so upstream fixes can be carried over, and trimmed down to what the two golden paths
+need (no Dev Spaces, Jira, Lightspeed/MCP, orchestrator, Serverless, AMQ Streams, Service Mesh or
+Parasol Insurance app):
 
-- **Removed:** Dev Spaces, OpenVSX, image puller, Jira stub, Lightspeed/MCP, orchestrator,
-  Serverless, AMQ Streams, Service Mesh, web terminal, the Parasol Insurance app, infra-app-of-apps,
-  and the RHDH plugins that went with them (Lightspeed, MCP, orchestrator, notifications, scorecard,
-  Jira, bulk import).
 - **Root values:** only repo URL, revision, apps domain, API URL and one password.
   Hostnames and per-service secrets (Keycloak clients, TPA/SonarQube databases, webhook token) are
   derived from them in `app-of-apps/templates/_helpers.tpl`.
-- **Smaller changes:** GitLab imports no repos and creates no Dev Spaces OAuth app. Vault no longer
-  seeds orchestrator, Kafka or LiteLLM secrets but does seed the Quarkus pipelines' webhook token.
-  The OAuth chart no longer expects an `htpasswd` secret (`extraIdentityProviders`). Images from the internal registry (`openshift/cli`,
-  `openshift/postgresql`) are replaced with their `registry.redhat.io` equivalents, also in the
-  Quarkus template, because the internal registry has no storage on many fresh clusters.
-- **Newer operators than upstream** (found on OCP 4.22): Trusted Artifact Signer 1.5 needs
+- **No internal registry images:** `openshift/cli` and `openshift/postgresql` are replaced with
+  their `registry.redhat.io` equivalents, because the internal registry has no storage on many
+  fresh clusters.
+- **Newer operators than upstream** (OCP 4.22): Trusted Artifact Signer 1.5 needs
   the `v1` Securesign and no longer runs a `cli-server`, so the cosign keygen job and the Quarkus
   pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2`; ACS 5.0 serves roxctl only as
   `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
@@ -152,8 +147,6 @@ so template changes reach RHDH with the next `git push`.
   Tekton Chains in OpenShift Pipelines 1.25 only reads registry credentials from a ServiceAccount's
   `secrets`, not its `imagePullSecrets`, so the Quarkus template links `quay-push-secret` in both
   (otherwise attestation uploads to Quay fail with `UNAUTHORIZED` and Conforma times out).
-- **Quarkus template:** no **Open in Dev Spaces** link, `jira/project-key` annotation or devfile
-  (Dev Spaces and Jira aren't installed).
 
 ## Demo flow
 
@@ -165,7 +158,6 @@ as `dev1`** (developer).
    template gets into the portal: **Create → Import an existing Git repository**, paste
    `https://gitlab-gitlab.<apps-domain>/rhdh/golden-path-templates/-/blob/main/catalog-info.yaml`
    → **Analyze**. The templates are already registered, so the wizard offers **Refresh**.
-   The private window keeps the `pe1` session separate from `dev1`.
 
    ![pe1: Import an existing Git repository](images/pe1-import-template.png)
 1. **`dev1` orders a database** ([golden path 1](#golden-path-1-order-postgresql-database)):
@@ -376,8 +368,6 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
   exactly three namespaces exist per app. Promotions are commits to the GitOps repo (no merge
   request): the tag or release is the approval. The promote pipelines don't rebuild for prod: the
   release promotes the image the tag build pushed and Chains signed.
-- **Forked from upstream charts.** `platform/` is forked from the `redhat-ads-tech` demo charts and
-  trimmed, so upstream fixes can be carried over.
 
 ## Good to know
 
@@ -385,22 +375,10 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 - **Credentials:** the scripts create or store no tokens. They read the platform's GitLab root token
   (`gitlab/root-user-personal-token`) and RHDH API token (`rhdh/backend-secret`) at run time.
   Override them with `GITLAB_TOKEN` / `RHDH_TOKEN`.
-- **Installations from before the rename** (`self-service-addon`, `rhdh/postgres-self-service`):
-  Argo CD replaces the app with `template-publisher` on the next sync. Then clean up by hand:
-  - Delete the GitLab repo `rhdh/postgres-self-service` and run `oc delete namespace
-    self-service-addon`. While the old repo exists, RHDH keeps serving the templates from it
-    ("conflicting entityRef" in the log) and ignores the new repo. The new one takes over within
-    ~5 min of the deletion.
-  - Pruning the old app deletes the CloudNativePG Subscription that the new app recreates. OLM then
-    shows `ResolutionFailed` ("clusterserviceversion ... is not referenced by a subscription") and
-    stops updating the operator. Fix: `oc delete csv -n openshift-operators -l
-    operators.coreos.com/cloudnative-pg.openshift-operators`. OLM reinstalls it within a minute;
-    the CRDs and running databases stay.
-  - Databases ordered before keep the old `app.kubernetes.io/part-of` label (informational only).
 - **Don't reuse a name you just deleted.** Deleting a database removes its data, but the namespace
   stays `Terminating` for 15+ min (OLM and the Pipelines operator keep copying objects into it).
 - **Maintaining the templates:** cluster-specific values use the `{{ gitlab_host }}`,
-  `{{ rhdh_gitops_namespace }}` and `{{ cluster_subdomain }}` placeholders **only in `template.yaml`**
+  `{{ rhdh_gitops_namespace }}`, `{{ cluster_subdomain }}` and `{{ keycloak_host }}` placeholders **only in `template.yaml`**
   and are passed into the skeleton as `values.*`. The publishing job replaces them when it pushes
   to GitLab. `publish-template.sh` does the same from your working copy, without a commit, and fails
   if any are left unreplaced; the next job run overwrites it again. `publish:gitlab` in RHDH 1.9
@@ -409,7 +387,7 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 - **Quarkus template, Conforma timing:** Tekton Chains attests every TaskRun right away, but the
   PipelineRun only after it finishes, and Conforma needs the PipelineRun attestation. The task
   `wait-for-signed-build` therefore waits for `chains.tekton.dev/signed=true` on the tag-promote run
-  before validating. Waiting for "an attestation" alone lost the race when a release created its tag.
+  before validating.
 - **Quarkus template, shared secrets:** the pipelines use the Vault entries seeded by the platform
   (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, cosign key, webhook
   secret). `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
