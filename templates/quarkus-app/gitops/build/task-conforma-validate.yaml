@@ -84,7 +84,10 @@ spec:
           --output json=/tmp/ec-output/result.json \
           --output text=/tmp/ec-output/result.txt \
           --show-successes \
-          --info
+          --info \
+          || { # the summary/report steps don't run after a failure: show the violations here
+               grep -B1 -A4 '\[Violation\]' /tmp/ec-output/result.txt || cat /tmp/ec-output/result.txt
+               exit 1; }
 
         echo "Conforma validation passed"
     - name: summary
