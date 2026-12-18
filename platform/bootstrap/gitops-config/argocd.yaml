@@ -1,4 +1,4 @@
-# Step 2: settings of the default Argo CD instance (same as the RHDP deployer applies).
+# Step 2: settings of the default Argo CD instance (same as upstream ocp-app-platform-demo applies).
 # Applied with server-side apply: only these fields are set, the operator's defaults stay.
 apiVersion: argoproj.io/v1beta1
 kind: ArgoCD

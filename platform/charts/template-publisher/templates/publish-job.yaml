@@ -94,7 +94,7 @@ spec:
                 cd "$WORK"
                 git add -A
                 if git diff --cached --quiet; then echo "   no changes"; cd /; continue; fi
-                git -c user.name="Self-Service Add-on" -c user.email="addon@localhost" \
+                git -c user.name="Golden Path Templates" -c user.email="golden-path-templates@localhost" \
                   commit -qm "Publish ${path} from $(git -C "$SRC" rev-parse --short HEAD)"
                 git push -q origin HEAD:main
                 echo "   pushed $(git rev-parse --short HEAD)"

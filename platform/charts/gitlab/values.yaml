@@ -33,8 +33,8 @@ gitlab:
       - id: pe2
         name: Priya PlatEngineer
     password: 
-  # Users and groups only. No repositories are imported: the add-on job publishes the
-  # templates (repo rhdh/postgres-self-service), the templates create everything else.
+  # Users and groups only. No repositories are imported: the template-publisher job publishes
+  # the templates (repo rhdh/golden-path-templates), the templates create everything else.
   groups:
     - name: rhdh
       repo: []

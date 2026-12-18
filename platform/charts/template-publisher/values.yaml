@@ -20,7 +20,7 @@ rhdhGitops:
 # What the job publishes: <directory in this repo> -> <project in the GitLab group>
 publish:
   - path: templates
-    project: postgres-self-service
+    project: golden-path-templates
     description: Self-service templates (PostgreSQL database, Quarkus REST application)
   - path: platform/catalog
     project: platform-catalog

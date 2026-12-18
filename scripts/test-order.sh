@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rehearsal: orders a database through the RHDH scaffolder API (same steps as the UI form),
 # without logging in to the UI. Uses RHDH_TOKEN or the demo's backend-secret (api-clients
-# static token), as in the showroom template-lifecycle scripts.
+# static token).
 #
 # Usage: ./scripts/test-order.sh <name> [size] [pgVersion] [gitlabGroup]
 set -euo pipefail

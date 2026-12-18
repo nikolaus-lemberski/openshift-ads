@@ -50,7 +50,7 @@ bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application 
    wave 1  GitLab, Keycloak, Quay, Argo CD instance rhdh-gitops
    wave 2  SonarQube, Trusted Artifact Signer, TPA prerequisites, Developer Hub operator
    wave 3  Developer Hub, Tekton Chains config, OpenShift OAuth (Keycloak login), TPA
-   wave 4  self-service-addon: CloudNativePG operator + job that publishes templates/ to GitLab
+   wave 4  template-publisher: CloudNativePG operator + job that publishes templates/ to GitLab
 ```
 
 **Cluster:** order [OpenShift Container Platform Cluster](https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-cluster.prod)
@@ -117,8 +117,8 @@ The script prints the URLs and the generated password, which is the same for all
 `dev2`, `pe1`, `pe2`) and admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`). It's
 safe to re-run: the password of an existing installation is kept.
 
-The templates are already registered: the `self-service-addon` job pushes `templates/` to GitLab
-`rhdh/postgres-self-service` (plus the System `parasol-insurance` from `platform/catalog/` to
+The templates are already registered: the `template-publisher` job pushes `templates/` to GitLab
+`rhdh/golden-path-templates` (plus the System `parasol-insurance` from `platform/catalog/` to
 `rhdh/platform-catalog`), and RHDH discovers them within 5 min. Every new commit re-runs the job,
 so template changes reach RHDH with the next `git push`.
 
@@ -147,8 +147,8 @@ so template changes reach RHDH with the next `git push`.
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
   it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
   (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
-- **Leftovers from upstream:** the Quarkus component still has an **Open in Dev Spaces** link and
-  a `jira/project-key` annotation, but Dev Spaces and Jira aren't installed (see `TODO.md`).
+- **Quarkus template:** no **Open in Dev Spaces** link, `jira/project-key` annotation or devfile
+  (Dev Spaces and Jira aren't installed).
 
 ## Demo flow
 
@@ -156,9 +156,9 @@ Use two browser windows: a **private window as `pe1`** (platform engineer) and a
 as `dev1`** (developer).
 
 0. **`pe1` shows the golden paths** (private window): the template repo
-   `rhdh/postgres-self-service` in GitLab, owned and versioned by the platform team. To show how a
+   `rhdh/golden-path-templates` in GitLab, owned and versioned by the platform team. To show how a
    template gets into the portal: **Create → Import an existing Git repository**, paste
-   `https://gitlab-gitlab.<apps-domain>/rhdh/postgres-self-service/-/blob/main/catalog-info.yaml`
+   `https://gitlab-gitlab.<apps-domain>/rhdh/golden-path-templates/-/blob/main/catalog-info.yaml`
    → **Analyze**. The templates are already registered, so the wizard offers **Refresh**.
    The private window keeps the `pe1` session separate from `dev1`.
 
@@ -281,7 +281,7 @@ pipelines of `parasol-insurance-secured-manifests`. The difference: this templat
 and new repos instead of a feature branch.
 
 ```
-Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus app, catalog-info, TechDocs, devfile)
+Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus app, catalog-info, TechDocs)
                         └─► GitLab <group>/<name>-gitops   (argocd/, build/, app/)
                         └─► Argo CD <name>-bootstrap ──► <name>-build   → namespace <name>-dev (Tekton)
                                                      ├─► <name>-dev     → namespace <name>-dev
@@ -349,7 +349,7 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 | `templates/` | Catalog Location plus the RHDH templates `postgres-database` (skeleton = the GitOps repo of each DB) and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
 | `scripts/` | `test-order`, `verify-db`, `cleanup`; for the Quarkus app `test-app`, `promote-app`, `cleanup-app`; `publish-template` for trying template changes; shared `lib.sh` |
 | `platform/bootstrap/` | GitOps operator, Argo CD settings, root Application, `bootstrap.sh` |
-| `platform/charts/` | Root chart `app-of-apps` and one chart per component, incl. `self-service-addon` (CloudNativePG + template publishing) |
+| `platform/charts/` | Root chart `app-of-apps` and one chart per component, incl. `template-publisher` (CloudNativePG + template publishing) |
 | `platform/catalog/` | System `parasol-insurance` used in the demo scripts |
 | `images/` | Screenshots used in this README |
 
@@ -380,6 +380,11 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 - **Credentials:** the scripts create or store no tokens. They read the platform's GitLab root token
   (`gitlab/root-user-personal-token`) and RHDH API token (`rhdh/backend-secret`) at run time.
   Override them with `GITLAB_TOKEN` / `RHDH_TOKEN`.
+- **Installations from before the rename** (`self-service-addon`, `rhdh/postgres-self-service`):
+  Argo CD replaces the app with `template-publisher` on the next sync. Then run
+  `oc delete namespace self-service-addon` and delete the GitLab repo `rhdh/postgres-self-service`,
+  otherwise RHDH lists every template twice. Databases ordered before keep the old
+  `app.kubernetes.io/part-of` label (informational only).
 - **Don't reuse a name you just deleted.** Deleting a database removes its data, but the namespace
   stays `Terminating` for 15+ min (OLM and the Pipelines operator keep copying objects into it).
 - **Maintaining the templates:** cluster-specific values use the `{{ gitlab_host }}`,

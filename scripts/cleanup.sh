@@ -31,10 +31,10 @@ for l in json.load(sys.stdin):
 
 for NAME in "$@"; do
   if [[ "$NAME" == "--template" ]]; then
-    echo "==> Template repo rhdh/postgres-self-service"
-    id="$(gitlab_project_id rhdh/postgres-self-service)"
+    echo "==> Template repo rhdh/golden-path-templates"
+    id="$(gitlab_project_id rhdh/golden-path-templates)"
     [[ -n "$id" ]] && gitlab_api "/projects/$id" -X DELETE >/dev/null && echo "    GitLab project deleted"
-    unregister_locations "/rhdh/postgres-self-service/"
+    unregister_locations "/rhdh/golden-path-templates/"
     continue
   fi
   echo "==> Database $NAME"
