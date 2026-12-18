@@ -30,6 +30,11 @@ for l in json.load(sys.stdin):
 
 for NAME in "$@"; do
   echo "==> App $NAME"
+  # PipelineRuns first: their finished pods still mount the maven-cache PVC, and pvc-protection
+  # would block the PVC - and with it the deletion of the build app - until they are gone
+  if oc get namespace "${NAME}-dev" >/dev/null 2>&1; then
+    oc delete pipelinerun --all -n "${NAME}-dev" --wait=true --timeout=120s
+  fi
   # bootstrap first (cascades to the child apps), then any leftovers
   oc delete application "${NAME}-bootstrap" -n "$RHDH_GITOPS_NAMESPACE" --ignore-not-found --wait=true --timeout=300s
   for app in build dev preprod prod; do

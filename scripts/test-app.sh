@@ -13,7 +13,7 @@ RHDH_TOKEN="${RHDH_TOKEN:-$(oc get secret backend-secret -n rhdh -o jsonpath='{.
 rhdh() { local p="$1"; shift; curl -sk -H "Authorization: Bearer ${RHDH_TOKEN}" -H 'Content-Type: application/json' "https://${RHDH_HOST}${p}" "$@"; }
 
 echo "==> Refreshing catalog location (picks up a freshly published template)"
-rhdh /api/catalog/refresh -X POST -d '{"entityRef":"location:default/postgres-self-service"}' -o /dev/null
+rhdh /api/catalog/refresh -X POST -d '{"entityRef":"location:default/golden-path-templates"}' -o /dev/null
 rhdh /api/catalog/refresh -X POST -d '{"entityRef":"template:default/quarkus-rest-app"}' -o /dev/null
 for _ in $(seq 1 20); do
   rhdh /api/catalog/entities/by-name/template/default/quarkus-rest-app -o /dev/null -w '%{http_code}' | grep -q 200 && break

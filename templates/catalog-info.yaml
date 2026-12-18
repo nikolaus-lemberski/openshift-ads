@@ -1,9 +1,9 @@
-# Discovered automatically by RHDH's GitLab catalog provider (repo rhdh/postgres-self-service).
+# Discovered automatically by RHDH's GitLab catalog provider (repo rhdh/golden-path-templates).
 apiVersion: backstage.io/v1alpha1
 kind: Location
 metadata:
-  name: postgres-self-service
-  description: Self-service templates (demo add-on) - PostgreSQL database, Quarkus REST application
+  name: golden-path-templates
+  description: Golden-path templates - PostgreSQL database, Quarkus REST application
 spec:
   targets:
     - ./postgres-database/template.yaml

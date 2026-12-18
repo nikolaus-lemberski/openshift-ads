@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Shared helpers, sourced by the other scripts.
-# GitLab access follows the pattern of the earlier showroom add-on: no extra token is
-# created. GITLAB_TOKEN can be exported; otherwise the demo's own root PAT is read from
-# Secret gitlab/root-user-personal-token at run time (never written to disk or printed).
+# GitLab access: no extra token is created. GITLAB_TOKEN can be exported; otherwise the demo's
+# own root PAT is read from Secret gitlab/root-user-personal-token at run time (never written to
+# disk or printed).
 
 detect_env() {
   APPS_DOMAIN="${APPS_DOMAIN:-$(oc get ingresses.config.openshift.io cluster -o jsonpath='{.spec.domain}')}"
@@ -56,7 +56,7 @@ gitlab_push_dir() {   # gitlab_push_dir <local-dir> <group/project> <commit-mess
     cp -R "$src"/. .
     git add -A
     if git diff --cached --quiet; then echo "    $repo: no changes"; exit 0; fi
-    git -c user.name="Postgres Self-Service Add-on" -c user.email="postgres-addon@localhost" commit -qm "$msg"
+    git -c user.name="Golden Path Templates" -c user.email="golden-path-templates@localhost" commit -qm "$msg"
     git push -q origin main 2>&1 | grep -v '^remote:' || true
     echo "    $repo: pushed $(git rev-parse --short HEAD)"
   )

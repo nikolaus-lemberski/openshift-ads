@@ -30,4 +30,4 @@ spec:
   inheritedMetadata:
     labels:
       backstage.io/kubernetes-id: ${{ values.name }}
-      app.kubernetes.io/part-of: postgres-self-service
+      app.kubernetes.io/part-of: golden-path-templates

@@ -1,5 +1,5 @@
-# Catalog entities the templates refer to (on the RHDP demo they come from rhdh/rhdh-templates).
-# Published to GitLab rhdh/platform-catalog by the self-service-addon job.
+# Catalog entities the templates refer to.
+# Published to GitLab rhdh/platform-catalog by the template-publisher job.
 apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:

@@ -79,8 +79,8 @@ if [[ -n "$REPO_SSH_KEY" ]]; then
   oc create secret generic source-repo -n openshift-gitops --from-literal=type=git \
     --from-literal=url="$REPO_URL" --from-file=sshPrivateKey="$REPO_SSH_KEY" --dry-run=client -o yaml \
     | oc label --local -f - argocd.argoproj.io/secret-type=repository -o yaml | oc apply -f -
-  oc create namespace self-service-addon --dry-run=client -o yaml | oc apply -f -
-  oc create secret generic source-repo -n self-service-addon --from-file=sshPrivateKey="$REPO_SSH_KEY" \
+  oc create namespace template-publisher --dry-run=client -o yaml | oc apply -f -
+  oc create secret generic source-repo -n template-publisher --from-file=sshPrivateKey="$REPO_SSH_KEY" \
     --dry-run=client -o yaml | oc apply -f -
 fi
 
