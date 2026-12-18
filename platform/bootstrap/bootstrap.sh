@@ -3,7 +3,7 @@
 #   1. install the OpenShift GitOps operator and wait for its CRDs
 #   2. configure the default Argo CD instance
 #   3. create the root Application with the cluster-specific values (apps domain, API URL,
-#      a generated password); Argo CD installs everything else from platform/charts/
+#      password); Argo CD installs everything else from platform/charts/
 #
 # Prerequisites: oc logged in as cluster-admin, ODF (default StorageClass + Multicloud Object
 # Gateway), this repository pushed to a Git server (public, or private with a deploy key).
@@ -11,6 +11,8 @@
 # Usage: REPO_URL=https://github.com/<you>/<repo>.git [REVISION=main] platform/bootstrap/bootstrap.sh
 #        Private repo: add a read-only deploy key and pass
 #        REPO_URL=git@github.com:<you>/<repo>.git REPO_SSH_KEY=<private key file>
+#        Password of all demo users and admins: the script asks for one (e.g. the cluster admin's
+#        password) and generates one if the input is empty. Non-interactive: ADMIN_PASSWORD=<pw>.
 #        Re-running is safe: the password of an existing installation is kept.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -33,6 +35,37 @@ say "Checks"
 command -v jq >/dev/null || die "jq is required"
 oc whoami >/dev/null 2>&1 || die "not logged in (oc login ...)"
 [[ "$(oc auth can-i '*' '*' --all-namespaces)" == "yes" ]] || die "cluster-admin required"
+
+# One password for all demo users (dev1, dev2, pe1, pe2) and admins (GitLab root, quayadmin, ...).
+# It ends up in YAML, Helm --set parameters and shell commands, so only safe characters; a letter
+# first because some charts put it into YAML unquoted. It also seeds the derived service secrets,
+# so an existing installation keeps its password.
+valid_password() { [[ "$1" =~ ^[A-Za-z][A-Za-z0-9._~@%+-]{7,}$ ]]; }
+PASSWORD_RULE="at least 8 characters from A-Z a-z 0-9 . _ ~ @ % + -, starting with a letter"
+PASSWORD="$(oc get applications.argoproj.io app-of-apps -n openshift-gitops \
+  -o jsonpath='{.spec.source.helm.valuesObject.common.password}' 2>/dev/null || true)"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+if [[ -n "$PASSWORD" ]]; then
+  echo "   existing installation: keeping its password"
+  [[ -z "$ADMIN_PASSWORD" || "$ADMIN_PASSWORD" == "$PASSWORD" ]] \
+    || warn "ADMIN_PASSWORD ignored - the existing installation keeps its password"
+elif [[ -n "$ADMIN_PASSWORD" ]]; then
+  valid_password "$ADMIN_PASSWORD" || die "ADMIN_PASSWORD needs $PASSWORD_RULE"
+  PASSWORD="$ADMIN_PASSWORD"
+elif [[ -t 0 ]]; then
+  echo "   Password for all demo users and admins, e.g. the cluster admin's password"
+  echo "   ($PASSWORD_RULE). Leave empty to generate one."
+  while true; do
+    read -rsp "   Password: " PASSWORD; echo
+    [[ -z "$PASSWORD" ]] || valid_password "$PASSWORD" && break
+    warn "invalid password - $PASSWORD_RULE"
+  done
+fi
+if [[ -z "$PASSWORD" ]]; then
+  PASSWORD="$(set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)"   # tr gets SIGPIPE
+  echo "   password: generated"
+fi
+
 REPO_URL="${REPO_URL:-}"
 REVISION="${REVISION:-main}"
 [[ -n "$REPO_URL" ]] || die "set REPO_URL to the Git URL of this repository (https, readable without credentials)"
@@ -85,13 +118,6 @@ if [[ -n "$REPO_SSH_KEY" ]]; then
 fi
 
 say "3/3 Root application"
-PASSWORD="$(oc get applications.argoproj.io app-of-apps -n openshift-gitops \
-  -o jsonpath='{.spec.source.helm.valuesObject.common.password}' 2>/dev/null || true)"
-if [[ -n "$PASSWORD" ]]; then
-  echo "   keeping the password of the existing installation"
-else
-  PASSWORD="$(set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 16)"   # tr gets SIGPIPE
-fi
 
 # Optional values for clusters that are not empty (e.g. RHDP clusters with an "SSO" option):
 # - keep the cluster's existing identity providers next to the demo Keycloak ("developers")

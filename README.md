@@ -112,9 +112,12 @@ owns that list, so add providers via `openshiftOAuth.extraIdentityProviders` in 
 Application. If `sso.<apps domain>` already belongs to another Keycloak (RHDP "SSO" option), the
 demo Keycloak goes to namespace `rhdh-keycloak` and `rhdh-sso.<apps domain>`.
 
-The script prints the URLs and the generated password, which is the same for all users (`dev1`,
-`dev2`, `pe1`, `pe2`) and admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`). It's
-safe to re-run: the password of an existing installation is kept.
+At the start the script asks for one password for all users (`dev1`, `dev2`, `pe1`, `pe2`) and
+admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`), e.g. the cluster admin's
+password: at least 8 characters from `A-Z a-z 0-9 . _ ~ @ % + -`, starting with a letter. Leave it
+empty to get a generated one; without a terminal (or with `ADMIN_PASSWORD=<password>`) it doesn't
+ask. At the end it prints the URLs and the password. It's safe to re-run: the password of an
+existing installation is kept.
 
 The templates are already registered: the `template-publisher` job pushes `templates/` to GitLab
 `rhdh/golden-path-templates` (plus the System `parasol-insurance` from `platform/catalog/` to
