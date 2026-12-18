@@ -102,7 +102,7 @@ spec:
         name: acs-image-scan-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:latest"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
     - name: acs-image-check
       runAfter:
         - build-and-push
@@ -110,16 +110,29 @@ spec:
         name: acs-image-check-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:latest"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
+    - name: acs-deployment-check
+      runAfter:
+        - build-and-push
+      taskRef:
+        name: acs-deployment-check-secured
+      params:
+        - name: ENVIRONMENT
+          value: dev
+        - name: IMAGE_TAG
+          value: latest
+        - name: IMAGE_DIGEST
+          value: $(tasks.build-and-push.results.IMAGE_DIGEST)
     - name: generate-sbom
       runAfter:
         - acs-image-scan
         - acs-image-check
+        - acs-deployment-check
       taskRef:
         name: generate-sbom-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:latest"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
         - name: SOURCE_NAME
           value: "${{ values.name }}"
         - name: SOURCE_VERSION
@@ -142,11 +155,16 @@ spec:
       workspaces:
         - name: source
           workspace: source
-    - name: rollout-restart
+    # GitOps: commit the new digest to app/values/values-dev.yaml, Argo CD rolls out dev
+    - name: deploy-to-dev
       runAfter:
         - upload-sbom-to-tpa
       taskRef:
-        name: rollout-restart-secured
+        name: update-manifest
       params:
-        - name: DEPLOYMENT
-          value: ${{ values.name }}
+        - name: ENVIRONMENT
+          value: dev
+        - name: IMAGE_TAG
+          value: latest
+        - name: IMAGE_DIGEST
+          value: $(tasks.build-and-push.results.IMAGE_DIGEST)

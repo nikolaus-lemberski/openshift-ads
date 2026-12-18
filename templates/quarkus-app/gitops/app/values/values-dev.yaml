@@ -1,7 +1,9 @@
 environment: dev
 
 image:
-  # dev always runs the latest build of main (push pipeline restarts the deployment)
-  tag: latest
+  # set by the push pipeline (every push to main): tag "latest" is the version shown by the app,
+  # the digest is what runs. Empty = no build yet, 0 replicas
+  tag: ""
+  digest: ""
 
 replicas: 1

@@ -1,0 +1,119 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: acs-deployment-check-secured
+  namespace: ${{ values.namespace }}
+  annotations:
+    task.results.format: application/json
+    task.results.type: roxctl-deployment-check
+    task.results.key: SCAN_OUTPUT
+    task.output.location: logs
+    task.results.container: step-report
+spec:
+  description: >-
+    Check the Deployment that Argo CD will roll out against ACS deploy-time policies (e.g.
+    privileged containers, missing resource limits) before it reaches the cluster. Renders the
+    app chart of the GitOps repository with the values of ENVIRONMENT and the new image.
+    Fails the pipeline if enforced policies are violated. Results are visualized in Developer Hub.
+  params:
+    - name: ENVIRONMENT
+      type: string
+      description: dev, preprod or prod (selects app/values/values-<ENVIRONMENT>.yaml)
+    - name: IMAGE_TAG
+      type: string
+      default: ""
+    - name: IMAGE_DIGEST
+      type: string
+      description: sha256:... of the image that will be deployed
+      default: ""
+    - name: GITOPS_REPO
+      type: string
+      default: "${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops.git"
+    - name: ROX_CENTRAL_ENDPOINT
+      type: string
+      description: The address:port of the ACS Central endpoint
+      default: "central-stackrox.${{ values.cluster_subdomain }}:443"
+    - name: ROX_SECRET_NAME
+      type: string
+      description: Name of the secret containing the ACS API token (key rox_api_token)
+      default: acs-api-token
+    - name: INSECURE_SKIP_TLS_VERIFY
+      type: string
+      description: Skip TLS verification for the Central endpoint
+      default: "true"
+  volumes:
+    - name: gitlab-token
+      secret:
+        secretName: gitlab-token
+    - name: check-output
+      emptyDir: {}
+  steps:
+    - name: check
+      # helm + git + curl (same image as update-manifest)
+      image: quay.io/agnosticd/ee-multicloud:latest
+      env:
+        - name: ROX_API_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: $(params.ROX_SECRET_NAME)
+              key: rox_api_token
+        - name: ROX_CENTRAL_ENDPOINT
+          value: $(params.ROX_CENTRAL_ENDPOINT)
+      volumeMounts:
+        - name: gitlab-token
+          mountPath: /secrets/gitlab-token
+        - name: check-output
+          mountPath: /tmp/check-output
+      script: |
+        #!/usr/bin/env bash
+        set -uo pipefail
+        export GIT_SSL_NO_VERIFY=true HOME=/tmp
+        GITLAB_TOKEN=$(cat /secrets/gitlab-token/token)
+        git clone -q --depth 1 "https://root:${GITLAB_TOKEN}@$(params.GITOPS_REPO)" /tmp/gitops || exit 1
+
+        SET=()
+        [ -n "$(params.IMAGE_TAG)" ] && SET+=(--set-string "image.tag=$(params.IMAGE_TAG)")
+        [ -n "$(params.IMAGE_DIGEST)" ] && SET+=(--set-string "image.digest=$(params.IMAGE_DIGEST)")
+        helm template "${{ values.name }}" /tmp/gitops/app \
+          -f "/tmp/gitops/app/values/values-$(params.ENVIRONMENT).yaml" "${SET[@]}" \
+          --show-only templates/deployment.yaml > /tmp/deployment.yaml || exit 1
+        echo "Rendered Deployment ($(params.ENVIRONMENT)):" >&2
+        grep -E '^\s+image:|replicas:' /tmp/deployment.yaml >&2
+
+        curl -sk -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
+          "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux-amd64" \
+          --output /tmp/roxctl || exit 1
+        chmod +x /tmp/roxctl
+
+        /tmp/roxctl deployment check \
+          --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
+          -e "${ROX_CENTRAL_ENDPOINT}" \
+          --retries 10 --retry-delay 10 \
+          --output json \
+          --file /tmp/deployment.yaml \
+          > /tmp/check-output/deployment-check.json
+        CHECK_EXIT=$?
+
+        echo "ACS deployment check completed for $(params.ENVIRONMENT)" >&2
+        echo -n "${CHECK_EXIT}" > /tmp/check-output/exit-code
+        exit 0
+    - name: report
+      image: registry.access.redhat.com/ubi9-minimal:latest
+      volumeMounts:
+        - name: check-output
+          mountPath: /tmp/check-output
+      script: |
+        #!/usr/bin/env bash
+        cat /tmp/check-output/deployment-check.json
+    - name: enforce
+      image: registry.access.redhat.com/ubi9-minimal:latest
+      volumeMounts:
+        - name: check-output
+          mountPath: /tmp/check-output
+      script: |
+        #!/usr/bin/env bash
+        CHECK_EXIT=$(cat /tmp/check-output/exit-code)
+        if [ "${CHECK_EXIT}" != "0" ]; then
+          echo "ACS deployment check failed with policy violations (exit code ${CHECK_EXIT})" >&2
+          exit 1
+        fi

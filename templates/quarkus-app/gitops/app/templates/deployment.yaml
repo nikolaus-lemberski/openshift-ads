@@ -12,8 +12,8 @@ metadata:
   annotations:
     app.openshift.io/vcs-uri: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}
 spec:
-  # Not promoted yet (no tag) -> keep the environment empty instead of failing image pulls
-  replicas: {{ if .Values.image.tag }}{{ .Values.replicas }}{{ else }}0{{ end }}
+  # Not deployed yet (no digest/tag) -> keep the environment empty instead of failing image pulls
+  replicas: {{ if or .Values.image.digest .Values.image.tag }}{{ .Values.replicas }}{{ else }}0{{ end }}
   selector:
     matchLabels:
       app: ${{ values.name }}
@@ -27,8 +27,13 @@ spec:
     spec:
       containers:
         - name: ${{ values.name }}
+          # By digest: runs exactly the image the pipeline scanned, signed and validated
+          {{- if .Values.image.digest }}
+          image: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@{{ .Values.image.digest }}"
+          {{- else }}
           image: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:{{ .Values.image.tag | default "latest" }}"
-          imagePullPolicy: Always
+          {{- end }}
+          imagePullPolicy: IfNotPresent   # a digest never changes; tags are Git tags
           ports:
             - containerPort: 8080
               protocol: TCP

@@ -47,3 +47,5 @@ spec:
           value: preprod
         - name: IMAGE_TAG
           value: $(params.git-tag)
+        - name: IMAGE_DIGEST
+          value: $(params.image)

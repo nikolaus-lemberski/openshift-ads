@@ -1,7 +1,9 @@
 environment: preprod
 
 image:
-  # set by the promote pipeline (Git tag); empty = not promoted yet, 0 replicas
+  # set by the promote pipeline (Git tag) after Conforma: tag = version, digest = what runs.
+  # Empty = not promoted yet, 0 replicas
   tag: ""
+  digest: ""
 
 replicas: 1

@@ -1,7 +1,9 @@
 environment: prod
 
 image:
-  # set by the promote pipeline (GitLab release); empty = not promoted yet, 0 replicas
+  # set by the promote pipeline (GitLab release) after Conforma: tag = version, digest = what runs.
+  # Empty = not promoted yet, 0 replicas
   tag: ""
+  digest: ""
 
 replicas: 2

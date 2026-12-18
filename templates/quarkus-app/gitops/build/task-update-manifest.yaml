@@ -5,14 +5,20 @@ metadata:
   namespace: ${{ values.namespace }}
 spec:
   description: >-
-    Set image.tag in app/values/values-<ENVIRONMENT>.yaml of the GitOps repository and push
-    to main. Argo CD application <name>-<ENVIRONMENT> then rolls out the new version.
+    Set image.tag and image.digest in app/values/values-<ENVIRONMENT>.yaml of the GitOps
+    repository and push to main. Argo CD application <name>-<ENVIRONMENT> then rolls out the
+    image by digest, i.e. exactly the image that was scanned, signed and validated.
   params:
     - name: ENVIRONMENT
       type: string
-      description: preprod or prod
+      description: dev, preprod or prod
     - name: IMAGE_TAG
       type: string
+      description: Shown as the app version (APP_VERSION); empty = keep the current value
+      default: ""
+    - name: IMAGE_DIGEST
+      type: string
+      description: sha256:... or registry/org/name@sha256:... of the image to deploy
     - name: GITOPS_REPO
       type: string
       default: "${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops.git"
@@ -32,6 +38,10 @@ spec:
         GITLAB_TOKEN=$(cat /secrets/gitlab-token/token)
         ENVIRONMENT=$(params.ENVIRONMENT)
         IMAGE_TAG=$(params.IMAGE_TAG)
+        IMAGE_DIGEST=$(params.IMAGE_DIGEST)
+        IMAGE_DIGEST="${IMAGE_DIGEST##*@}"   # accept image@sha256:... too
+        [[ "$IMAGE_DIGEST" == sha256:* ]] || { echo "ERROR: IMAGE_DIGEST '$IMAGE_DIGEST' is not a sha256 digest" >&2; exit 1; }
+        VERSION="${IMAGE_TAG:-$IMAGE_DIGEST}"
         VALUES="app/values/values-${ENVIRONMENT}.yaml"
         export GIT_SSL_NO_VERIFY=true HOME=/tmp
         git config --global user.email "tekton@${{ values.name }}.local"
@@ -41,15 +51,17 @@ spec:
           rm -rf /tmp/gitops
           git clone -q "https://root:${GITLAB_TOKEN}@$(params.GITOPS_REPO)" /tmp/gitops
           cd /tmp/gitops
-          sed -i -E "s|^(  tag:).*|\1 \"${IMAGE_TAG}\"|" "$VALUES"
+          [ -n "$IMAGE_TAG" ] && sed -i -E "s|^(  tag:).*|\1 \"${IMAGE_TAG}\"|" "$VALUES"
+          sed -i -E "s|^(  digest:).*|\1 \"${IMAGE_DIGEST}\"|" "$VALUES"
+          grep -q "^  digest: \"${IMAGE_DIGEST}\"" "$VALUES" || { echo "ERROR: no image.digest in $VALUES" >&2; exit 1; }
           if git diff --quiet; then
-            echo "${ENVIRONMENT} already runs ${IMAGE_TAG}, nothing to promote."
+            echo "${ENVIRONMENT} already runs ${VERSION} (${IMAGE_DIGEST}), nothing to deploy."
             exit 0
           fi
           git diff
-          git commit -qam "Promote ${IMAGE_TAG} to ${ENVIRONMENT}"
+          git commit -qam "Deploy ${VERSION} to ${ENVIRONMENT}" -m "image digest ${IMAGE_DIGEST}"
           if git push -q origin HEAD:main; then
-            echo "Promoted ${IMAGE_TAG} to ${ENVIRONMENT} ($(git rev-parse --short HEAD)). Argo CD application ${{ values.name }}-${ENVIRONMENT} will sync it."
+            echo "Deployed ${VERSION} (${IMAGE_DIGEST}) to ${ENVIRONMENT} ($(git rev-parse --short HEAD)). Argo CD application ${{ values.name }}-${ENVIRONMENT} will sync it."
             exit 0
           fi
           echo "Push rejected (concurrent update?), retrying ($attempt)..."

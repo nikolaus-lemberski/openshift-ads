@@ -54,3 +54,5 @@ spec:
           value: prod
         - name: IMAGE_TAG
           value: $(params.git-tag)
+        - name: IMAGE_DIGEST
+          value: $(tasks.resolve-image.results.IMAGE_DIGEST)

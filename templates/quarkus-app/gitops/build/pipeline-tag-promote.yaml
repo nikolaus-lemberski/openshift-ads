@@ -86,7 +86,7 @@ spec:
         name: acs-image-scan-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:$(params.git-tag)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
     - name: acs-image-check
       runAfter:
         - build-tagged-image
@@ -94,16 +94,29 @@ spec:
         name: acs-image-check-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:$(params.git-tag)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
+    - name: acs-deployment-check
+      runAfter:
+        - build-tagged-image
+      taskRef:
+        name: acs-deployment-check-secured
+      params:
+        - name: ENVIRONMENT
+          value: preprod
+        - name: IMAGE_TAG
+          value: $(params.git-tag)
+        - name: IMAGE_DIGEST
+          value: $(tasks.build-tagged-image.results.IMAGE_DIGEST)
     - name: generate-sbom
       runAfter:
         - acs-image-scan
         - acs-image-check
+        - acs-deployment-check
       taskRef:
         name: generate-sbom-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:$(params.git-tag)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
         - name: SOURCE_NAME
           value: "${{ values.name }}"
         - name: SOURCE_VERSION

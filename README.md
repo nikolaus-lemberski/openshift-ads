@@ -22,9 +22,9 @@ No tickets, no manual steps, no credentials in Git.
              GitLab (source + GitOps repos) ──► Argo CD ──► OpenShift namespaces
                              │
                              ▼
-      Tekton pipeline: build & test ─► SonarQube ─► ACS scan ─► SBOM → TPA
+      Tekton pipeline: build & test ─► SonarQube ─► ACS scan + checks ─► SBOM → Quay + TPA
                        ─► Chains + Trusted Artifact Signer (signature, provenance)
-                       ─► Conforma policy check ─► GitOps commit (preprod / prod)
+                       ─► Conforma policy check ─► GitOps commit of the image digest (dev / preprod / prod)
 ```
 
 ## Platform components
@@ -139,7 +139,8 @@ Parasol Insurance app):
   fresh clusters.
 - **Newer operators than upstream** (OCP 4.22): Trusted Artifact Signer 1.5 needs
   the `v1` Securesign and no longer runs a `cli-server`, so the cosign keygen job and the Quarkus
-  pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2`; ACS 5.0 serves roxctl only as
+  pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (Conforma: `rhtas/ec-rhel9:0.9`, SBOMs:
+  `rh-syft-tech-preview/syft-rhel9:1.29.0`, a **Technology Preview** image); ACS 5.0 serves roxctl only as
   `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
   admins create one ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
@@ -293,24 +294,26 @@ Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus 
 
 | Git event (source repo) | Pipeline in `<name>-dev` | Result |
 |---|---|---|
-| push to `main` (and once right after creation) | `<name>-push`: clone, Maven build + tests, SonarQube, buildah `:latest`, ACS scan + check, SBOM → TPA, rollout restart | **dev** runs the new build |
-| push tag `v1.0.0` | `<name>-tag-promote`: build `:v1.0.0`, ACS, SBOM → TPA, then starts `<name>-validate`: wait until Chains has signed the tag build, Conforma, commit tag to `app/values/values-preprod.yaml` | Argo CD rolls out **preprod** |
-| GitLab release for `v1.0.0` | `<name>-release-promote`: resolve `:v1.0.0` digest and wait for the signed tag build (a release created together with a new tag waits for its build), Conforma, commit tag to `app/values/values-prod.yaml` | Argo CD rolls out **prod** (2 replicas) |
+| push to `main` (and once right after creation) | `<name>-push`: clone, Maven build + tests, SonarQube, buildah `:latest`, ACS image scan + image check + deployment check, SBOM → Quay + TPA, commit the digest to `app/values/values-dev.yaml` | Argo CD rolls out **dev** |
+| push tag `v1.0.0` | `<name>-tag-promote`: build `:v1.0.0`, ACS, SBOM → Quay + TPA, then starts `<name>-validate`: wait until Chains has signed the tag build, Conforma, commit tag and digest to `app/values/values-preprod.yaml` | Argo CD rolls out **preprod** |
+| GitLab release for `v1.0.0` | `<name>-release-promote`: resolve `:v1.0.0` digest and wait for the signed tag build (a release created together with a new tag waits for its build), Conforma, commit tag and digest to `app/values/values-prod.yaml` | Argo CD rolls out **prod** (2 replicas) |
 
 | Product | Role in the pipeline |
 |---|---|
 | OpenShift Pipelines + Tekton Chains | Runs the pipelines; Chains signs the images and writes SLSA provenance attestations |
 | Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) and the cosign key Chains signs with |
-| Advanced Cluster Security | `roxctl image scan` and `image check` against the cluster's security policies |
-| Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility |
+| Advanced Cluster Security | `roxctl image scan` and `image check` against the cluster's security policies; `deployment check` of the Deployment Argo CD will roll out (rendered from the GitOps repo) against the deploy-time policies |
+| Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility. The SBOM (syft, CycloneDX) is also attached to the image in Quay: `cosign download sbom <image>@<digest>` |
 | Conforma (Enterprise Contract) | Verifies signature, attestation and policy before a promotion |
 | SonarQube | Code quality gate in the push pipeline |
 | Quay | Image registry, shown in the RHDH **Image Registry** tab |
 
 Signing proves an image's integrity and origin, not that it is free of vulnerabilities.
 
-Preprod and prod run 0 replicas until their first promotion. Promotions are commits to the GitOps
-repo. Its webhook to Argo CD makes them sync right away instead of after the ~3 min polling interval.
+All environments run the image **by digest** (`image@sha256:…`): exactly the image that was
+scanned, signed and validated, even if a tag is moved later. The tag is only the version the app
+shows. Every environment runs 0 replicas until its first deployment (dev: the first push
+pipeline). Deployments and promotions are commits to the GitOps repo. Its webhook to Argo CD makes them sync right away instead of after the ~3 min polling interval.
 Images go to `quay.<apps-domain>/parasol/<name>`; push-to-create makes them public, so the
 **Image Registry** tab shows them.
 
@@ -325,10 +328,11 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
    system `parasol-insurance`, group `parasol` → **Create** (~10 s).
 2. **Open in catalog → CI**: the first push pipeline is already running (~5-8 min). Meanwhile:
    **Argo CD** tab (4 apps), source and GitOps repos in GitLab.
-3. Dev is up: open **App (dev)** from the links (environment `dev`, version `latest`).
-   **Image Registry** tab shows `latest`.
+3. Dev is up: the push pipeline ends with a GitOps commit "Deploy latest to dev" that pins the new
+   image digest. Open **App (dev)** from the links (environment `dev`, version `latest`).
+   **Image Registry** tab shows `latest` and the attached SBOM (`sha256-….sbom`).
 4. Promote to preprod: in GitLab **Code → Tags → New tag** `v1.0.0` (or `git tag` + push).
-   CI shows `tag-promote`, then `validate`. The GitOps repo gets a commit "Promote v1.0.0 to
+   CI shows `tag-promote`, then `validate`. The GitOps repo gets a commit "Deploy v1.0.0 to
    preprod" and **App (preprod)** shows `v1.0.0` (~8 min in total).
 5. Promote to prod: **Deploy → Releases → New release** for tag `v1.0.0`. `release-promote` (~2 min)
    → **App (prod)** shows `v1.0.0`.
