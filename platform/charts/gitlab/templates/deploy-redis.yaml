@@ -17,6 +17,8 @@ spec:
       labels:
         name: gitlab-redis
     spec:
+      securityContext:
+        fsGroup: 1001   # volume writable for the RHEL image's redis user (the gitlab SA runs as anyuid: no fsGroup by default)
       containers:
       - image: registry.redhat.io/rhel9/redis-7:latest
         livenessProbe:
