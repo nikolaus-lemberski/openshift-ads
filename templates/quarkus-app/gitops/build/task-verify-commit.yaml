@@ -1,0 +1,74 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: verify-commit-secured
+  namespace: ${{ values.namespace }}
+spec:
+  description: >-
+    Verify the gitsign signature of the commit being built: signed with a Fulcio certificate
+    for the commit author's email, issued for a login at our Keycloak, and logged in Rekor.
+    Fails the pipeline for unsigned commits and for commits signed by someone else.
+  params:
+    - name: TUF_URL
+      type: string
+      description: TUF repository of our RHTAS (trust root and signing config)
+      default: "https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }}"
+    - name: OIDC_ISSUER
+      type: string
+      description: Issuer that must appear in the signing certificate (Keycloak realm)
+      default: "https://${{ values.keycloak_host }}/realms/backstage"
+    - name: CERTIFICATE_IDENTITY
+      type: string
+      description: Email that must appear in the signing certificate; empty = the commit author's email
+      default: ""
+  workspaces:
+    - name: source
+      description: The cloned repository (output of git-clone)
+  volumes:
+    - name: tools
+      emptyDir: {}
+  steps:
+    # gitsign shells out to git, which its own image doesn't have: copy the binary over
+    - name: get-gitsign
+      image: registry.redhat.io/rhtas/gitsign-rhel9:1.5.2
+      volumeMounts:
+        - name: tools
+          mountPath: /tools
+      script: |
+        #!/bin/sh
+        cp /usr/local/bin/gitsign_cli_linux /tools/gitsign
+    - name: verify
+      image: registry.redhat.io/openshift-pipelines/pipelines-git-init-rhel9:v1.25.0
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: HOME
+          value: /tmp/home
+      volumeMounts:
+        - name: tools
+          mountPath: /tools
+      script: |
+        #!/bin/bash
+        set -euo pipefail
+        export PATH="/tools:$PATH"
+        mkdir -p "$HOME"
+        git config --global --add safe.directory '*'   # the clone belongs to another user
+
+        # trust root (Fulcio CA, Rekor key) of our RHTAS instead of the public Sigstore one
+        gitsign initialize --mirror="$(params.TUF_URL)" --root="$(params.TUF_URL)/root.json"
+
+        IDENTITY="$(params.CERTIFICATE_IDENTITY)"
+        [ -n "$IDENTITY" ] || IDENTITY="$(git log -1 --format=%ae)"
+        git log -1 --format='Commit %H%nAuthor %an <%ae>%n%n    %s%n'
+        echo "Expected signer: ${IDENTITY} (issuer $(params.OIDC_ISSUER))"
+        echo
+
+        if gitsign verify --certificate-identity="$IDENTITY" \
+             --certificate-oidc-issuer="$(params.OIDC_ISSUER)" HEAD; then
+          echo
+          echo "Commit signature verified."
+        else
+          echo
+          echo "ERROR: commit is not signed by ${IDENTITY} via $(params.OIDC_ISSUER)." >&2
+          echo "Set up gitsign (see the Docs tab of the component) and push a signed commit." >&2
+          exit 1
+        fi

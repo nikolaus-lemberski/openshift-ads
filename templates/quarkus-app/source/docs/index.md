@@ -29,3 +29,38 @@ Deployment manifests: [`${{ values.gitlabGroup }}/${{ values.name }}-gitops`](ht
 git tag v1.0.0 && git push origin v1.0.0           # -> preprod
 # GitLab: Deploy -> Releases -> New release -> tag v1.0.0   # -> prod
 ```
+{%- if values.verifyCommits %}
+
+## Commit signing (gitsign)
+
+The push and tag pipelines start with `verify-commit`: only commits signed with
+[gitsign](https://docs.sigstore.dev/cosign/signing/gitsign/) by their author get built. Signing is
+keyless: gitsign opens the Keycloak login in the browser, Fulcio issues a short-lived certificate for
+your email and the signature is logged in Rekor (Red Hat Trusted Artifact Signer on this cluster).
+
+One-time setup on your laptop:
+
+1. Download `gitsign` from the OpenShift console (**?** → **Command line tools** → Red Hat Trusted
+   Artifact Signer) and put it on your `PATH`.
+2. Trust this cluster's Sigstore instance (writes `~/.sigstore`; the TUF repository also tells gitsign
+   where Fulcio, Rekor and Keycloak are):
+
+    ```bash
+    gitsign initialize --mirror=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }} \
+      --root=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }}/root.json
+    ```
+
+3. In your clone of this repository:
+
+    ```bash
+    git config user.email <your Keycloak email>     # e.g. dev1@rhdemo.com - must match the login
+    git config commit.gpgsign true
+    git config gpg.format x509
+    git config gpg.x509.program gitsign
+    git config gitsign.clientID trusted-artifact-signer
+    ```
+
+Then commit and push as usual; log in as yourself when the browser opens. Check a commit locally with
+`gitsign verify --certificate-identity=<email> --certificate-oidc-issuer=https://${{ values.keycloak_host }}/realms/backstage HEAD`.
+An unsigned commit, or one signed by someone other than its author, fails `verify-commit` and is not built.
+{%- endif %}

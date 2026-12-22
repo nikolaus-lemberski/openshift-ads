@@ -74,6 +74,11 @@ spec:
                 "{\"url\":\"${ARGOCD_WEBHOOK}\",\"push_events\":true,\"enable_ssl_verification\":false}")
               echo "GitOps repo webhook ${GITOPS_HOOK} -> ${ARGOCD_WEBHOOK}"
 
+{%- if values.verifyCommits %}
+              # verify-commit would reject the unsigned initial commit of the scaffolder
+              echo "Commit signature verification is on: the first build starts with the first signed push to main."
+              exit 0
+{%- endif %}
               echo "Starting the first build (GitLab test push event)..."
               for i in $(seq 1 30); do
                 if api -X POST "https://${GITLAB_HOST}/api/v4/projects/${SOURCE_PROJECT}/hooks/${HOOK_ID}/test/push_events" > /dev/null; then

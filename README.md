@@ -294,14 +294,14 @@ Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus 
 
 | Git event (source repo) | Pipeline in `<name>-dev` | Result |
 |---|---|---|
-| push to `main` (and once right after creation) | `<name>-push`: clone, Maven build + tests, SonarQube, buildah `:latest`, ACS image scan + image check + deployment check, SBOM → Quay + TPA, commit the digest to `app/values/values-dev.yaml` | Argo CD rolls out **dev** |
+| push to `main` (and once right after creation) | `<name>-push`: clone, (optional: verify the commit signature,) Maven build + tests, SonarQube, buildah `:latest`, ACS image scan + image check + deployment check, SBOM → Quay + TPA, commit the digest to `app/values/values-dev.yaml` | Argo CD rolls out **dev** |
 | push tag `v1.0.0` | `<name>-tag-promote`: build `:v1.0.0`, ACS, SBOM → Quay + TPA, then starts `<name>-validate`: wait until Chains has signed the tag build, Conforma, commit tag and digest to `app/values/values-preprod.yaml` | Argo CD rolls out **preprod** |
 | GitLab release for `v1.0.0` | `<name>-release-promote`: resolve `:v1.0.0` digest and wait for the signed tag build (a release created together with a new tag waits for its build), Conforma, commit tag and digest to `app/values/values-prod.yaml` | Argo CD rolls out **prod** (2 replicas) |
 
 | Product | Role in the pipeline |
 |---|---|
 | OpenShift Pipelines + Tekton Chains | Runs the pipelines; Chains signs the images and writes SLSA provenance attestations |
-| Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) and the cosign key Chains signs with |
+| Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) and the cosign key Chains signs with; with the template option "Verify commit signatures" also keyless gitsign commit signatures (Fulcio certificate for the Keycloak login) |
 | Advanced Cluster Security | `roxctl image scan` and `image check` against the cluster's security policies; `deployment check` of the Deployment Argo CD will roll out (rendered from the GitOps repo) against the deploy-time policies |
 | Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility. The SBOM (syft, CycloneDX) is also attached to the image in Quay: `cosign download sbom <image>@<digest>` |
 | Conforma (Enterprise Contract) | Verifies signature, attestation and policy before a promotion |
@@ -337,6 +337,35 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 5. Promote to prod: **Deploy → Releases → New release** for tag `v1.0.0`. `release-promote` (~2 min)
    → **App (prod)** shows `v1.0.0`.
 
+### Optional: commit signing (gitsign)
+
+The template checkbox **Verify commit signatures** (default off) adds `verify-commit` right after
+the clone in the push and tag pipelines. It runs `gitsign verify` against our TUF root: the commit
+must be signed with a Fulcio certificate for **the commit author's email**, issued for a login at
+the demo Keycloak (realm `backstage`, client `trusted-artifact-signer`), and be logged in Rekor.
+Unsigned commits and commits signed by someone other than their author fail the pipeline. It
+checks the commit that gets built (`HEAD` of the push, the tagged commit), not every commit of a
+push. The scaffolder's initial commit is unsigned, so there is no automatic first build: dev stays
+at 0 replicas until the first signed push.
+
+Laptop setup for `dev1` (also in the Docs tab of every app created with the option):
+
+```bash
+# gitsign: OpenShift console -> ? -> Command line tools -> Red Hat Trusted Artifact Signer
+gitsign initialize --mirror=https://tuf-trusted-artifact-signer.<apps-domain> \
+  --root=https://tuf-trusted-artifact-signer.<apps-domain>/root.json   # trust root + Fulcio/Rekor/Keycloak URLs
+git config user.email dev1@rhdemo.com     # in the clone; must match the Keycloak email
+git config commit.gpgsign true
+git config gpg.format x509
+git config gpg.x509.program gitsign
+git config gitsign.clientID trusted-artifact-signer
+```
+
+Demo: create `claims-api` with the checkbox on; push an unsigned commit (`git -c commit.gpgsign=false
+commit …`) → `verify-commit` fails with "commit has no gpgsig". Push a signed one (browser opens the
+Keycloak login, log in as `dev1`) → `verify-commit` shows "Good signature from dev1@rhdemo.com" and
+the Rekor log index, the build continues and deploys dev.
+
 ### Rehearse and clean up
 
 ```bash
@@ -344,6 +373,7 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
 ./scripts/promote-app.sh claims-api v1.0.0            # tag     -> preprod
 ./scripts/promote-app.sh claims-api v1.0.0 --release  # release -> prod
 ./scripts/cleanup-app.sh claims-api                   # apps, namespaces, repos, catalog entry
+VERIFY_COMMITS=true ./scripts/test-app.sh claims-api  # with "Verify commit signatures" (no first build)
 ```
 
 ## Repository layout

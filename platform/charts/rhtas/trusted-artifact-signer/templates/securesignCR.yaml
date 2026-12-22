@@ -19,6 +19,13 @@ spec:
           issuer: 'https://{{ .Values.oidc }}'
           issuerURL: 'https://{{ .Values.oidc }}'
           type: email
+        # ServiceAccount tokens of this cluster (audience sigstore): pipelines sign keyless,
+        # e.g. the SBOM attestation; identity https://kubernetes.io/namespaces/<ns>/serviceaccounts/<sa>.
+        # Fulcio reads the discovery document with its own SA token and the CA the operator mounts.
+        - clientID: sigstore
+          issuer: https://kubernetes.default.svc
+          issuerURL: https://kubernetes.default.svc
+          type: kubernetes
     signer:
       certificateChain:
         commonName: fulcio.hostname

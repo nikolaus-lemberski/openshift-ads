@@ -1,6 +1,6 @@
 # TODO: improvements adopted from the TSSC workshop
 
-Phases 1 and 2 are done (tested on the demo cluster with app `p12test`, then again end to end on a
+Phases 1, 2 and 3 are done (tested on the demo cluster with app `p12test`, then again end to end on a
 fresh cluster, 2026-12-22, app `p12verify`: bootstrap, all 18 Argo CD apps healthy, push / tag /
 release pipelines green, Conforma 33/0, SBOM in Quay, dev/preprod/prod by the same digest).
 
@@ -59,27 +59,42 @@ Dev Spaces.
 - [x] `app/templates/deployment.yaml`: `automountServiceAccountToken: false` and a restricted
       `securityContext` (fixes the two MEDIUM deploy-time violations)
 - [ ] `cosign attach sbom` is deprecated (cosign warns on every run): switch to a signed SBOM
-      attestation (`cosign attest --type cyclonedx`), ideally with Phase 4 keyless signing
-- [ ] Remaining deploy-time violations come from the base image `ubi9/openjdk-21-runtime:1.20`
-      (HIGH: fixable CVEs; LOW: `microdnf`/`rpm` in the image): bump to the latest tag; the
-      package-manager policy stays (LOW)
+      attestation (`cosign attest --type cyclonedx`), keyless with the pipeline ServiceAccount
+      token: Fulcio issuer `https://kubernetes.default.svc` (`type: kubernetes`, client ID
+      `sigstore`) + projected token (audience `sigstore`) in `task-generate-sbom.yaml`, identity
+      `https://kubernetes.io/namespaces/<name>-dev/serviceaccounts/pipeline`. Drafted, not yet
+      tested on the cluster; check Conforma still passes with the extra attestation in `.att`,
+      then update README / app docs (`cosign download sbom` → `cosign verify-attestation --type cyclonedx`)
+- [x] Base image `ubi9/openjdk-21-runtime` and the Maven/Sonar builder `ubi9/openjdk-21` 1.20 → 1.24
+      (floating minor tag, pulled fresh by every build). Image scan IMPORTANT 132 → 83, MODERATE
+      493 → 357. The HIGH "Fixable Severity at least Important" stays until the next base image
+      refresh (`sqlite-libs`, `shadow-utils` fixed after 1.24-7 was built); the package-manager
+      policy stays (LOW)
 
 ## Phase 3: commit signing (gitsign) as an optional golden-path feature
 
-- [ ] Keycloak (`platform/charts/keycloak`): public client `trusted-artifact-signer` in the demo realm
-      (direct access grants, redirect `urn:ietf:wg:oauth:2.0:oob` and `http://localhost/*`), users with verified email
-- [ ] RHTAS (`platform/charts/rhtas/trusted-artifact-signer/templates/securesignCR.yaml`): add the demo
-      realm to Fulcio `oidcIssuers` (`type: email`, `issuer` = public URL, `issuerURL` = reachable URL)
-- [ ] New task `task-verify-commit.yaml`: `cosign initialize` against our TUF, then
-      `gitsign verify --certificate-identity=<commit author email> --certificate-oidc-issuer=<realm URL> HEAD`
-      (workshop: `verify-commit.yaml`; take gitsign from an image instead of downloading it from the cli-server)
-- [ ] Template `templates/quarkus-app/template.yaml`: parameter `verifyCommits` (default off); when on,
-      the push pipeline runs `verify-commit` right after the clone; check where the author email comes
-      from with our triggers (`body.commits[0].author.email` in the GitLab push payload)
-- [ ] README: laptop setup for `dev1` (`gitsign` install, `git config gpg.format x509`,
-      `gpg.x509.program gitsign`, `commit.gpgsign true`, `GITSIGN_FULCIO_URL` / `GITSIGN_REKOR_URL` / `GITSIGN_OIDC_ISSUER` / `GITSIGN_OIDC_CLIENT_ID`)
-      and a demo step: an unsigned commit fails the pipeline, a signed one passes and shows up in Rekor
-- [ ] Verify: a signed commit passes, an unsigned or wrongly signed commit fails `verify-commit`
+Done, tested 2026-12-22 with app `p3sig` (`VERIFY_COMMITS=true ./scripts/test-app.sh`).
+
+- [x] Keycloak: public client `trusted-artifact-signer` in realm `backstage` was already there
+      (direct access grants, redirect `*`, users `<id>@rhdemo.com` with verified email)
+- [x] RHTAS: Fulcio `oidcIssuers` already had the realm, built from the Keycloak host helper
+      (so `rhdh-sso.<apps>` works too)
+- [x] New task `task-verify-commit.yaml` (`verify-commit-secured`): `gitsign initialize` against our TUF
+      (no cosign needed), then `gitsign verify --certificate-identity=<author email of HEAD>
+      --certificate-oidc-issuer=<realm URL> HEAD`. gitsign comes from `rhtas/gitsign-rhel9:1.5.2`
+      (binary `gitsign_cli_linux`; the image has no git, so it is copied into a step with the
+      `pipelines-git-init` image). The author email comes from the commit itself, not the webhook payload
+- [x] Template parameter `verifyCommits` (default off): `verify-commit` after the clone in the push
+      **and** tag pipelines; no automatic first build (the scaffolder's commit is unsigned);
+      "What happens next" and the app's Docs tab explain the setup; `VERIFY_COMMITS=true` for `test-app.sh`
+- [x] README + app docs: laptop setup. Simpler than planned: the RHTAS 1.5 TUF repo has a signing
+      config (Fulcio, Rekor, OIDC URLs), so `gitsign initialize --mirror/--root` plus git config
+      (`gpg.format x509`, `gpg.x509.program gitsign`, `commit.gpgsign true`, `gitsign.clientID`)
+      is enough, no `GITSIGN_*` variables
+- [x] Verify: unsigned commit fails ("no gpgsig"), commit with author dev2 signed by dev1 fails
+      (identity mismatch), signed commit passes (Rekor index in the log) and deploys dev; tag on the
+      signed commit passes, Conforma, preprod by digest
+- Limitation: only the built commit is checked, not every commit of a push
 
 ## Phase 4: optional, larger changes (decide separately)
 
@@ -87,7 +102,10 @@ Dev Spaces.
   - [ ] Keycloak: confidential client with a service account and a verified email
         (workshop: realm `tas-chains`, `trusted-artifact-signer@demo.redhat.com`); add it as a Fulcio issuer
   - [ ] Token refresher Deployment in `openshift-pipelines` that writes a client_credentials token
-        to Secret `oidc-token` every 2 min (Keycloak tokens expire after ~5 min)
+        to Secret `oidc-token` every 2 min (Keycloak tokens expire after ~5 min).
+        Alternative without Keycloak and refresher: a projected ServiceAccount token (audience
+        `sigstore`, rotated by the kubelet) mounted into the Chains controller and the Fulcio
+        `kubernetes` issuer (see the SBOM attestation follow-up)
   - [ ] TektonConfig chain (`platform/charts/openshift-pipelines/templates/tektonconfig-patch-job.yaml`):
         `artifacts.oci.signer: x509`, `artifacts.taskrun.signer: x509`,
         `signers.x509.fulcio.enabled: true`, `signers.x509.fulcio.address`, `signers.x509.identity.token.file`, `transparency.url`

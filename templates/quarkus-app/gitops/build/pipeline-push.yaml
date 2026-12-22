@@ -40,6 +40,17 @@ spec:
           workspace: source
         - name: basic-auth
           workspace: basic-auth
+{%- if values.verifyCommits %}
+    # template option "Verify commit signatures": only signed commits get built
+    - name: verify-commit
+      runAfter:
+        - clone-source
+      taskRef:
+        name: verify-commit-secured
+      workspaces:
+        - name: source
+          workspace: source
+{%- endif %}
     - name: sonar-scan
       runAfter:
         - maven-build
@@ -61,7 +72,7 @@ spec:
           workspace: maven-cache
     - name: maven-build
       runAfter:
-        - clone-source
+        - ${{ 'verify-commit' if values.verifyCommits else 'clone-source' }}
       taskRef:
         name: maven-build-secured
       workspaces:

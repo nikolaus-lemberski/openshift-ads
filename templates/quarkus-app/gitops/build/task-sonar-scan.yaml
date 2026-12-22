@@ -26,7 +26,7 @@ spec:
       optional: true
   steps:
     - name: sonar-scan
-      image: registry.access.redhat.com/ubi9/openjdk-21:1.20
+      image: registry.access.redhat.com/ubi9/openjdk-21:1.24
       workingDir: $(workspaces.source.path)
       env:
         - name: MAVEN_OPTS

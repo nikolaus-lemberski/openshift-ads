@@ -65,6 +65,14 @@ spec:
           description: Where the repositories "<name>" (source) and "<name>-gitops" are created
           default: parasol
           enum: [parasol, devteam1]
+        verifyCommits:
+          title: Verify commit signatures
+          type: boolean
+          default: false
+          description: >-
+            Build only commits signed with gitsign (keyless, via Keycloak login, logged in Rekor).
+            Every developer needs the gitsign setup from the Docs tab; the first build starts with
+            the first signed push.
 
   # {{ placeholders }} are replaced with cluster-specific values by
   # scripts/publish-template.sh (same convention as the demo's own templates).
@@ -92,6 +100,7 @@ spec:
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
           keycloak_host: {{ keycloak_host }}
+          verifyCommits: ${{ parameters.verifyCommits }}
 
     - id: fetch-gitops
       name: Generate GitOps manifests and pipelines
@@ -113,6 +122,7 @@ spec:
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
           keycloak_host: {{ keycloak_host }}
+          verifyCommits: ${{ parameters.verifyCommits }}
 
     - id: publish-source
       name: Create source repository
@@ -167,8 +177,8 @@ spec:
       - title: What happens next
         content: |
           Argo CD creates the namespaces `${{ parameters.name }}-dev`, `-preprod` and `-prod` and the
-          pipelines (about 1 minute). The first build of `main` starts automatically and deploys to
-          **dev** in about 5 minutes - follow it in the **CI** tab of the catalog entity.
+          pipelines (about 1 minute). ${{ 'Commit signatures are verified: set up gitsign (Docs tab), then push a signed commit to `main` to start the first build.' if parameters.verifyCommits else 'The first build of `main` starts automatically.' }}
+          It deploys to **dev** in about 5 minutes - follow it in the **CI** tab of the catalog entity.
 
           | To deploy to | Do this in the source repository |
           |---|---|
