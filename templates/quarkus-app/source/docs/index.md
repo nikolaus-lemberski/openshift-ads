@@ -25,11 +25,15 @@ SBOM as a signed attestation. All environments run the image by digest, i.e. exa
 the image the pipeline scanned, signed and validated.
 Deployment manifests: [`${{ values.gitlabGroup }}/${{ values.name }}-gitops`](https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops).
 
-Get and check the SBOM of an image:
+Check the signature (Tekton Chains, keyless) and get the SBOM of an image:
 
 ```bash
 cosign initialize --mirror=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }} \
   --root=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }}/root.json   # once
+cosign verify \
+  --certificate-identity https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller \
+  --certificate-oidc-issuer https://kubernetes.default.svc \
+  ${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@<digest>
 cosign verify-attestation --type cyclonedx \
   --certificate-identity https://kubernetes.io/namespaces/${{ values.namespace }}/serviceaccounts/pipeline \
   --certificate-oidc-issuer https://kubernetes.default.svc \

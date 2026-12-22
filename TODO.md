@@ -1,6 +1,6 @@
 # TODO: improvements adopted from the TSSC workshop
 
-Phases 1, 2 and 3 are done (tested on the demo cluster with app `p12test`, then again end to end on a
+Phases 1, 2 and 3 and keyless Chains signing (Phase 4) are done (tested on the demo cluster with app `p12test`, then again end to end on a
 fresh cluster, 2026-12-22, app `p12verify`: bootstrap, all 18 Argo CD apps healthy, push / tag /
 release pipelines green, Conforma 33/0, SBOM in Quay, dev/preprod/prod by the same digest).
 
@@ -98,22 +98,23 @@ Done, tested 2026-12-22 with app `p3sig` (`VERIFY_COMMITS=true ./scripts/test-ap
 
 ## Phase 4: optional, larger changes (decide separately)
 
-- [ ] **Keyless Chains signing** (best done together with Phase 3: both need Fulcio and Keycloak)
-  - [ ] Keycloak: confidential client with a service account and a verified email
-        (workshop: realm `tas-chains`, `trusted-artifact-signer@demo.redhat.com`); add it as a Fulcio issuer
-  - [ ] Token refresher Deployment in `openshift-pipelines` that writes a client_credentials token
-        to Secret `oidc-token` every 2 min (Keycloak tokens expire after ~5 min).
-        Alternative without Keycloak and refresher: a projected ServiceAccount token (audience
-        `sigstore`, rotated by the kubelet) mounted into the Chains controller and the Fulcio
-        `kubernetes` issuer (see the SBOM attestation follow-up)
-  - [ ] TektonConfig chain (`platform/charts/openshift-pipelines/templates/tektonconfig-patch-job.yaml`):
-        `artifacts.oci.signer: x509`, `artifacts.taskrun.signer: x509`,
-        `signers.x509.fulcio.enabled: true`, `signers.x509.fulcio.address`, `signers.x509.identity.token.file`, `transparency.url`
-  - [ ] Conforma and `task-wait-for-attestation.yaml`: `--certificate-identity` / `--certificate-oidc-issuer`
-        instead of `--public-key`
-  - [ ] Remove `platform/charts/tekton-chains-config` (`signing-secrets` patch job), the cosign keygen
-        job and the Vault entries for the cosign key, if nothing else uses them
-  - [ ] Risk: signing depends on Keycloak and the refresher being up; document how to diagnose failures
+- [x] **Keyless Chains signing**, done 2026-12-22, tested with app `p4kl`. Simpler than planned: no Keycloak
+      client and no token refresher. The operator already mounts a projected ServiceAccount token
+      (audience `sigstore`, rotated by the kubelet) at `/var/run/sigstore/cosign/oidc-token` in the
+      Chains controller, and Fulcio accepts it via the `kubernetes` issuer added for the SBOM attestation
+  - [x] TektonConfig chain (`tektonconfig-patch-job.yaml`): `signers.x509.fulcio.enabled: true` (a bool
+        in TektonConfig), `fulcio.address/issuer/provider: filesystem`, `identity.token.file`,
+        `tuf.mirror.url` (internal services). Chains reloads the config without a restart
+  - [x] Identity `https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller`,
+        issuer `https://kubernetes.default.svc`; Conforma and `task-wait-for-attestation.yaml` use
+        `--certificate-identity` / `--certificate-oidc-issuer` (params `SIGNER_IDENTITY`, `SIGNER_OIDC_ISSUER`)
+  - [x] Removed `platform/charts/tekton-chains-config`, the cosign keygen job and the template's
+        `cosign-public-key` ExternalSecret. On an existing cluster the old key stays in Vault and in
+        `openshift-pipelines/signing-secrets`, unused
+  - [x] Test: push, tag → validate (Conforma 33/0/0, signatures with the Chains Fulcio certificate),
+        release → prod 2/2, all by the same digest
+  - Risk: signing now depends on Fulcio being up (it already did for Rekor). Diagnose with the
+    Chains controller log and the `chains.tekton.dev/signed` annotation on the TaskRun
 - [ ] **Pipelines as Code instead of EventListener and triggers**
   - [ ] `.tekton/on-push.yaml`, `on-tag.yaml`, `on-release.yaml` in the source repo, `Repository` CR in the
         dev namespace; pipelines and tasks fetched remotely from the platform repo

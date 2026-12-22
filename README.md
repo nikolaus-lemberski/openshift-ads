@@ -49,7 +49,7 @@ bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application 
    wave 0  Vault, External Secrets, OpenShift Pipelines, ACS
    wave 1  GitLab, Keycloak, Quay, Argo CD instance rhdh-gitops
    wave 2  SonarQube, Trusted Artifact Signer, TPA prerequisites, Developer Hub operator
-   wave 3  Developer Hub, Tekton Chains config, OpenShift OAuth (Keycloak login), TPA
+   wave 3  Developer Hub, OpenShift OAuth (Keycloak login), TPA
    wave 4  template-publisher: CloudNativePG operator + job that publishes templates/ to GitLab
 ```
 
@@ -138,8 +138,8 @@ Parasol Insurance app):
   their `registry.redhat.io` equivalents, because the internal registry has no storage on many
   fresh clusters.
 - **Newer operators than upstream** (OCP 4.22): Trusted Artifact Signer 1.5 needs
-  the `v1` Securesign and no longer runs a `cli-server`, so the cosign keygen job and the Quarkus
-  pipeline use `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (Conforma: `rhtas/ec-rhel9:0.9`, SBOMs:
+  the `v1` Securesign and no longer runs a `cli-server`, so the Quarkus
+  pipeline uses `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (Conforma: `rhtas/ec-rhel9:0.9`, SBOMs:
   `rh-syft-tech-preview/syft-rhel9:1.29.0`, a **Technology Preview** image); ACS 5.0 serves roxctl only as
   `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
   admins create one ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
@@ -300,11 +300,11 @@ Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus 
 
 | Product | Role in the pipeline |
 |---|---|
-| OpenShift Pipelines + Tekton Chains | Runs the pipelines; Chains signs the images and writes SLSA provenance attestations |
-| Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) and the cosign key Chains signs with; with the template option "Verify commit signatures" also keyless gitsign commit signatures (Fulcio certificate for the Keycloak login) |
+| OpenShift Pipelines + Tekton Chains | Runs the pipelines; Chains signs the images and writes SLSA provenance attestations, keyless: a Fulcio certificate for its ServiceAccount (`https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller`, issuer `https://kubernetes.default.svc`), logged in Rekor. No signing key to generate, store or rotate |
+| Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) for keyless signing: Chains and the SBOM attestation get short-lived Fulcio certificates for their ServiceAccount tokens; with the template option "Verify commit signatures" also keyless gitsign commit signatures (Fulcio certificate for the Keycloak login) |
 | Advanced Cluster Security | `roxctl image scan` and `image check` against the cluster's security policies; `deployment check` of the Deployment Argo CD will roll out (rendered from the GitOps repo) against the deploy-time policies |
 | Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility. The SBOM (syft, CycloneDX) is also stored with the image in Quay as a signed attestation: keyless, Fulcio certificate for the pipeline ServiceAccount (`https://kubernetes.io/namespaces/<name>-dev/serviceaccounts/pipeline`, issuer `https://kubernetes.default.svc`), logged in Rekor |
-| Conforma (Enterprise Contract) | Verifies signature, attestation and policy before a promotion |
+| Conforma (Enterprise Contract) | Verifies signature, attestation and policy before a promotion; it trusts only the Chains identity (`--certificate-identity`/`--certificate-oidc-issuer` instead of a public key) |
 | SonarQube | Code quality gate in the push pipeline |
 | Quay | Image registry, shown in the RHDH **Image Registry** tab |
 
