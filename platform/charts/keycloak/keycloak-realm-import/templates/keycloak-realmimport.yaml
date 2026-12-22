@@ -1,7 +1,19 @@
-{{- $globexWebGatewayContainerId := printf "%s" (uuidv4 | toString) }}
-{{- $clientRealmManagementContainerId := printf "%s" (uuidv4 | toString) }}
-{{- $clientBrokerContainerId := printf "%s" (uuidv4 | toString) }}
-{{- $accountContainerId := printf "%s" (uuidv4 | toString) }}
+{{- $globexWebGatewayContainerId := include "keycloak-realmimport.id" (list $ "clients/globex-web-gateway") }}
+{{- $clientRealmManagementContainerId := include "keycloak-realmimport.id" (list $ "clients/realm-management") }}
+{{- $clientBrokerContainerId := include "keycloak-realmimport.id" (list $ "clients/broker") }}
+{{- $accountContainerId := include "keycloak-realmimport.id" (list $ "clients/account") }}
+{{- /*
+Object ids come from "keycloak-realmimport.id" (sha256 of realm + name), so every render is the
+same realm and Argo CD keeps this resource in sync with Git.
+
+Keycloak imports the realm once. The operator runs `kc.sh import --override=false`: when the
+realm exists, the import is skipped. A change here (redirect URI, client, user) updates this
+resource but not the running realm. Replacing the KeycloakRealmImport does not help either; the
+new import job skips the existing realm the same way. To apply a change on a running cluster,
+delete the realm in Keycloak and then this KeycloakRealmImport; Argo CD recreates it and the
+operator imports the realm again. Object ids stay the same, so OpenShift identities still match.
+A fresh cluster needs none of this.
+*/}}
 ---
 apiVersion: k8s.keycloak.org/v2alpha1
 kind: KeycloakRealmImport
@@ -63,14 +75,14 @@ spec:
     failureFactor: 30
     roles:
       realm:
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/offline_access") }}
           name: offline_access
           description: "${role_offline-access}"
           composite: false
           clientRole: false
           containerId: {{ $.Values.realm.name }}
           attributes: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/default-roles-realm") }}
           name: default-roles-{{ $.Values.realm.name }}
           description: "${role_default-roles}"
           composite: true
@@ -85,21 +97,21 @@ spec:
           clientRole: false
           containerId: {{ $.Values.realm.name }}
           attributes: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/uma_authorization") }}
           name: uma_authorization
           description: "${role_uma_authorization}"
           composite: false
           clientRole: false
           containerId: {{ $.Values.realm.name }}
           attributes: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/tpa-user") }}
           name: tpa-user
           description: "TPA user role with read and create document permissions"
           composite: false
           clientRole: false
           containerId: {{ $.Values.realm.name }}
           attributes: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/tpa-manager") }}
           name: tpa-manager
           description: "TPA manager role with user permissions plus update"
           composite: true
@@ -109,7 +121,7 @@ spec:
           clientRole: false
           containerId: {{ $.Values.realm.name }}
           attributes: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "roles/realm/tpa-admin") }}
           name: tpa-admin
           description: "TPA admin role with full document permissions"
           composite: true
@@ -121,21 +133,21 @@ spec:
           attributes: {}
       client:
         realm-management:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-events") }}
             name: view-events
             description: "${role_view-events}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/impersonation") }}
             name: impersonation
             description: "${role_impersonation}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/realm-admin") }}
             name: realm-admin
             description: "${role_realm-admin}"
             composite: true
@@ -163,21 +175,21 @@ spec:
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-identity-providers") }}
             name: view-identity-providers
             description: "${role_view-identity-providers}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/query-realms") }}
             name: query-realms
             description: "${role_query-realms}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-clients") }}
             name: view-clients
             description: "${role_view-clients}"
             composite: true
@@ -188,28 +200,28 @@ spec:
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/query-clients") }}
             name: query-clients
             description: "${role_query-clients}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-authorization") }}
             name: view-authorization
             description: "${role_view-authorization}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-authorization") }}
             name: manage-authorization
             description: "${role_manage-authorization}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-users") }}
             name: view-users
             description: "${role_view-users}"
             composite: true
@@ -221,63 +233,63 @@ spec:
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-users") }}
             name: manage-users
             description: "${role_manage-users}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-realm") }}
             name: manage-realm
             description: "${role_manage-realm}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-clients") }}
             name: manage-clients
             description: "${role_manage-clients}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/query-groups") }}
             name: query-groups
             description: "${role_query-groups}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-events") }}
             name: manage-events
             description: "${role_manage-events}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/query-users") }}
             name: query-users
             description: "${role_query-users}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/create-client") }}
             name: create-client
             description: "${role_create-client}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/manage-identity-providers") }}
             name: manage-identity-providers
             description: "${role_manage-identity-providers}"
             composite: false
             clientRole: true
             containerId: {{ $clientRealmManagementContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/view-realm") }}
             name: view-realm
             description: "${role_view-realm}"
             composite: false
@@ -288,7 +300,7 @@ spec:
         admin-cli: []
         account-console: []
         broker:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/broker/read-token") }}
             name: read-token
             description: "${role_read-token}"
             composite: false
@@ -296,21 +308,21 @@ spec:
             containerId: {{ $clientBrokerContainerId }}
             attributes: {}
         account:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/view-applications") }}
             name: view-applications
             description: "${role_view-applications}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/view-groups") }}
             name: view-groups
             description: "${role_view-groups}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/manage-consent") }}
             name: manage-consent
             description: "${role_manage-consent}"
             composite: true
@@ -321,35 +333,35 @@ spec:
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/delete-account") }}
             name: delete-account
             description: "${role_delete-account}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/view-profile") }}
             name: view-profile
             description: "${role_view-profile}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/manage-account-links") }}
             name: manage-account-links
             description: "${role_manage-account-links}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/view-consent") }}
             name: view-consent
             description: "${role_view-consent}"
             composite: false
             clientRole: true
             containerId: {{ $accountContainerId }}
             attributes: {}
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "roles/client/account/manage-account") }}
             name: manage-account
             description: "${role_manage-account}"
             composite: true
@@ -370,7 +382,7 @@ spec:
         clientRoles: {}
 {{- end }}
     defaultRole:
-      id: {{ uuidv4 }}
+      id: {{ include "keycloak-realmimport.id" (list $ "defaultRole/default-roles-realm") }}
       name: default-roles-{{ $.Values.realm.name }}
       description: "${role_default-roles}"
       composite: true
@@ -415,7 +427,7 @@ spec:
     webAuthnPolicyPasswordlessAcceptableAaguids: []
     webAuthnPolicyPasswordlessExtraOrigins: []
     users:
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "users/service-account-realm-plugin") }}
         username: service-account-{{ .Values.realm.name }}-plugin
         emailVerified: false
         enabled: true
@@ -432,7 +444,7 @@ spec:
             - query-groups
         notBefore: 0
         groups: []
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "users/service-account-client:tpaCli") }}
         username: service-account-{{ .Values.client.tpaCli.name }}
         emailVerified: false
         enabled: true
@@ -492,7 +504,6 @@ spec:
         enabled: true
         alwaysDisplayInConsole: false
         clientAuthenticatorType: client-secret
-        secret: "{{ randAlphaNum 32 }}"
         redirectUris:
           - "/realms/{{ $.Values.realm.name }}/account/*"
         webOrigins: []
@@ -522,7 +533,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/account-console") }}
         clientId: account-console
         name: "${client_account-console}"
         rootUrl: "${authBaseUrl}"
@@ -551,7 +562,7 @@ spec:
         fullScopeAllowed: false
         nodeReRegistrationTimeout: 0
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/account-console/protocolMappers/audience resolve") }}
             name: audience resolve
             protocol: openid-connect
             protocolMapper: oidc-audience-resolve-mapper
@@ -568,14 +579,13 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/admin-cli") }}
         clientId: admin-cli
         name: "${client_admin-cli}"
         surrogateAuthRequired: false
         enabled: true
         alwaysDisplayInConsole: false
         clientAuthenticatorType: client-secret
-        secret: "{{ randAlphaNum 32 }}"
         redirectUris: []
         webOrigins: []
         notBefore: 0
@@ -603,7 +613,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstage") }}
         clientId: {{ .Values.client.backstage.name }}
         surrogateAuthRequired: false
         enabled: true
@@ -634,7 +644,7 @@ spec:
         fullScopeAllowed: true
         nodeReRegistrationTimeout: -1
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstage/protocolMappers/Client IP Address") }}
             name: Client IP Address
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -646,7 +656,7 @@ spec:
               access.token.claim: 'true'
               claim.name: clientAddress
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstage/protocolMappers/Client ID") }}
             name: Client ID
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -658,7 +668,7 @@ spec:
               access.token.claim: 'true'
               claim.name: client_id
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstage/protocolMappers/Client Host") }}
             name: Client Host
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -681,7 +691,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:trustedartifactsigner") }}
         clientId: {{ .Values.client.trustedartifactsigner.name }}
         rootUrl: ""
         adminUrl: ""
@@ -713,7 +723,7 @@ spec:
         fullScopeAllowed: true
         nodeReRegistrationTimeout: -1   
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:trustedartifactsigner/protocolMappers/trusted-artifact-signer-audience") }}
             name: "trusted-artifact-signer-audience"
             protocol: "openid-connect"
             protocolMapper: "oidc-audience-mapper"
@@ -733,7 +743,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:openshift") }}
         clientId: {{ .Values.client.openshift.name }}
         surrogateAuthRequired: false
         enabled: true
@@ -775,7 +785,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstagePlugin") }}
         clientId: {{ .Values.client.backstagePlugin.name }}
         surrogateAuthRequired: false
         enabled: true
@@ -804,7 +814,7 @@ spec:
         fullScopeAllowed: true
         nodeReRegistrationTimeout: -1
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstagePlugin/protocolMappers/Client IP Address") }}
             name: Client IP Address
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -816,7 +826,7 @@ spec:
               access.token.claim: 'true'
               claim.name: clientAddress
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstagePlugin/protocolMappers/Client ID") }}
             name: Client ID
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -828,7 +838,7 @@ spec:
               access.token.claim: 'true'
               claim.name: client_id
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:backstagePlugin/protocolMappers/Client Host") }}
             name: Client Host
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -851,7 +861,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaFrontend") }}
         clientId: {{ .Values.client.tpaFrontend.name }}
         rootUrl: ""
         adminUrl: ""
@@ -885,7 +895,7 @@ spec:
         fullScopeAllowed: true
         nodeReRegistrationTimeout: -1
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaFrontend/protocolMappers/tpa-frontend-audience") }}
             name: "tpa-frontend-audience"
             protocol: "openid-connect"
             protocolMapper: "oidc-audience-mapper"
@@ -909,7 +919,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaCli") }}
         clientId: {{ .Values.client.tpaCli.name }}
         rootUrl: ""
         adminUrl: ""
@@ -940,7 +950,7 @@ spec:
         fullScopeAllowed: true
         nodeReRegistrationTimeout: -1
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaCli/protocolMappers/Client IP Address") }}
             name: Client IP Address
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -952,7 +962,7 @@ spec:
               access.token.claim: 'true'
               claim.name: clientAddress
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaCli/protocolMappers/Client ID") }}
             name: Client ID
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -964,7 +974,7 @@ spec:
               access.token.claim: 'true'
               claim.name: client_id
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/client:tpaCli/protocolMappers/Client Host") }}
             name: Client Host
             protocol: openid-connect
             protocolMapper: oidc-usersessionmodel-note-mapper
@@ -998,7 +1008,6 @@ spec:
         enabled: true
         alwaysDisplayInConsole: false
         clientAuthenticatorType: client-secret
-        secret: "{{ randAlphaNum 32 }}"
         redirectUris: []
         webOrigins: []
         notBefore: 0
@@ -1033,7 +1042,6 @@ spec:
         enabled: true
         alwaysDisplayInConsole: false
         clientAuthenticatorType: client-secret
-        secret: "{{ randAlphaNum 32 }}"
         redirectUris: []
         webOrigins: []
         notBefore: 0
@@ -1062,7 +1070,7 @@ spec:
           - phone
           - offline_access
           - microprofile-jwt
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clients/security-admin-console") }}
         clientId: security-admin-console
         name: "${client_security-admin-console}"
         rootUrl: "${authAdminUrl}"
@@ -1071,7 +1079,6 @@ spec:
         enabled: true
         alwaysDisplayInConsole: false
         clientAuthenticatorType: client-secret
-        secret: "{{ randAlphaNum 32 }}"
         redirectUris:
           - "/admin/{{ $.Values.realm.name }}/console/*"
         webOrigins:
@@ -1093,7 +1100,7 @@ spec:
         fullScopeAllowed: false
         nodeReRegistrationTimeout: 0
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clients/security-admin-console/protocolMappers/locale") }}
             name: locale
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1118,7 +1125,7 @@ spec:
           - offline_access
           - microprofile-jwt
     clientScopes:
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/web-origins") }}
         name: web-origins
         description: OpenID Connect scope for add allowed web origins to the access token
         protocol: openid-connect
@@ -1127,7 +1134,7 @@ spec:
           display.on.consent.screen: 'false'
           consent.screen.text: ''
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/web-origins/protocolMappers/allowed web origins") }}
             name: allowed web origins
             protocol: openid-connect
             protocolMapper: oidc-allowed-origins-mapper
@@ -1135,7 +1142,7 @@ spec:
             config:
               introspection.token.claim: 'true'
               access.token.claim: 'true'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/acr") }}
         name: acr
         description: OpenID Connect scope for add acr (authentication context class reference)
           to the token
@@ -1144,7 +1151,7 @@ spec:
           include.in.token.scope: 'false'
           display.on.consent.screen: 'false'
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/acr/protocolMappers/acr loa level") }}
             name: acr loa level
             protocol: openid-connect
             protocolMapper: oidc-acr-mapper
@@ -1153,14 +1160,14 @@ spec:
               id.token.claim: 'true'
               introspection.token.claim: 'true'
               access.token.claim: 'true'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/offline_access") }}
         name: offline_access
         description: 'OpenID Connect built-in scope: offline_access'
         protocol: openid-connect
         attributes:
           consent.screen.text: "${offlineAccessScopeConsentText}"
           display.on.consent.screen: 'true'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/phone") }}
         name: phone
         description: 'OpenID Connect built-in scope: phone'
         protocol: openid-connect
@@ -1169,7 +1176,7 @@ spec:
           display.on.consent.screen: 'true'
           consent.screen.text: "${phoneScopeConsentText}"
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/phone/protocolMappers/phone number") }}
             name: phone number
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1182,7 +1189,7 @@ spec:
               access.token.claim: 'true'
               claim.name: phone_number
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/phone/protocolMappers/phone number verified") }}
             name: phone number verified
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1195,7 +1202,7 @@ spec:
               access.token.claim: 'true'
               claim.name: phone_number_verified
               jsonType.label: boolean
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/microprofile-jwt") }}
         name: microprofile-jwt
         description: Microprofile - JWT built-in scope
         protocol: openid-connect
@@ -1203,7 +1210,7 @@ spec:
           include.in.token.scope: 'true'
           display.on.consent.screen: 'false'
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/microprofile-jwt/protocolMappers/groups") }}
             name: groups
             protocol: openid-connect
             protocolMapper: oidc-usermodel-realm-role-mapper
@@ -1216,7 +1223,7 @@ spec:
               access.token.claim: 'true'
               claim.name: groups
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/microprofile-jwt/protocolMappers/upn") }}
             name: upn
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1229,7 +1236,7 @@ spec:
               access.token.claim: 'true'
               claim.name: upn
               jsonType.label: String
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/address") }}
         name: address
         description: 'OpenID Connect built-in scope: address'
         protocol: openid-connect
@@ -1238,7 +1245,7 @@ spec:
           display.on.consent.screen: 'true'
           consent.screen.text: "${addressScopeConsentText}"
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/address/protocolMappers/address") }}
             name: address
             protocol: openid-connect
             protocolMapper: oidc-address-mapper
@@ -1254,7 +1261,7 @@ spec:
               user.attribute.region: region
               access.token.claim: 'true'
               user.attribute.locality: locality
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile") }}
         name: profile
         description: 'OpenID Connect built-in scope: profile'
         protocol: openid-connect
@@ -1263,7 +1270,7 @@ spec:
           display.on.consent.screen: 'true'
           consent.screen.text: "${profileScopeConsentText}"
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/birthdate") }}
             name: birthdate
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1276,7 +1283,7 @@ spec:
               access.token.claim: 'true'
               claim.name: birthdate
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/given name") }}
             name: given name
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1289,7 +1296,7 @@ spec:
               access.token.claim: 'true'
               claim.name: given_name
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/profile") }}
             name: profile
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1302,7 +1309,7 @@ spec:
               access.token.claim: 'true'
               claim.name: profile
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/gender") }}
             name: gender
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1315,7 +1322,7 @@ spec:
               access.token.claim: 'true'
               claim.name: gender
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/middle name") }}
             name: middle name
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1328,7 +1335,7 @@ spec:
               access.token.claim: 'true'
               claim.name: middle_name
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/username") }}
             name: username
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1341,7 +1348,7 @@ spec:
               access.token.claim: 'true'
               claim.name: preferred_username
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/website") }}
             name: website
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1354,7 +1361,7 @@ spec:
               access.token.claim: 'true'
               claim.name: website
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/locale") }}
             name: locale
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1367,7 +1374,7 @@ spec:
               access.token.claim: 'true'
               claim.name: locale
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/nickname") }}
             name: nickname
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1380,7 +1387,7 @@ spec:
               access.token.claim: 'true'
               claim.name: nickname
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/full name") }}
             name: full name
             protocol: openid-connect
             protocolMapper: oidc-full-name-mapper
@@ -1390,7 +1397,7 @@ spec:
               introspection.token.claim: 'true'
               access.token.claim: 'true'
               userinfo.token.claim: 'true'
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/zoneinfo") }}
             name: zoneinfo
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1403,7 +1410,7 @@ spec:
               access.token.claim: 'true'
               claim.name: zoneinfo
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/updated at") }}
             name: updated at
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1416,7 +1423,7 @@ spec:
               access.token.claim: 'true'
               claim.name: updated_at
               jsonType.label: long
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/picture") }}
             name: picture
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1429,7 +1436,7 @@ spec:
               access.token.claim: 'true'
               claim.name: picture
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/profile/protocolMappers/family name") }}
             name: family name
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1442,7 +1449,7 @@ spec:
               access.token.claim: 'true'
               claim.name: family_name
               jsonType.label: String
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/roles") }}
         name: roles
         description: OpenID Connect scope for add user roles to the access token
         protocol: openid-connect
@@ -1451,7 +1458,7 @@ spec:
           display.on.consent.screen: 'true'
           consent.screen.text: "${rolesScopeConsentText}"
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/roles/protocolMappers/client roles") }}
             name: client roles
             protocol: openid-connect
             protocolMapper: oidc-usermodel-client-role-mapper
@@ -1463,7 +1470,7 @@ spec:
               access.token.claim: 'true'
               claim.name: resource_access.${client_id}.roles
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/roles/protocolMappers/realm roles") }}
             name: realm roles
             protocol: openid-connect
             protocolMapper: oidc-usermodel-realm-role-mapper
@@ -1475,7 +1482,7 @@ spec:
               access.token.claim: 'true'
               claim.name: realm_access.roles
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/roles/protocolMappers/audience resolve") }}
             name: audience resolve
             protocol: openid-connect
             protocolMapper: oidc-audience-resolve-mapper
@@ -1483,7 +1490,7 @@ spec:
             config:
               introspection.token.claim: 'true'
               access.token.claim: 'true'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/role_list") }}
         name: role_list
         description: SAML role list
         protocol: saml
@@ -1491,7 +1498,7 @@ spec:
           consent.screen.text: "${samlRoleListScopeConsentText}"
           display.on.consent.screen: 'true'
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/role_list/protocolMappers/role list") }}
             name: role list
             protocol: saml
             protocolMapper: saml-role-list-mapper
@@ -1500,7 +1507,7 @@ spec:
               single: 'false'
               attribute.nameformat: Basic
               attribute.name: Role
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/email") }}
         name: email
         description: 'OpenID Connect built-in scope: email'
         protocol: openid-connect
@@ -1509,7 +1516,7 @@ spec:
           display.on.consent.screen: 'true'
           consent.screen.text: "${emailScopeConsentText}"
         protocolMappers:
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/email/protocolMappers/email") }}
             name: email
             protocol: openid-connect
             protocolMapper: oidc-usermodel-attribute-mapper
@@ -1522,7 +1529,7 @@ spec:
               access.token.claim: 'true'
               claim.name: email
               jsonType.label: String
-          - id: {{ uuidv4 }}
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/email/protocolMappers/email verified") }}
             name: email verified
             protocol: openid-connect
             protocolMapper: oidc-usermodel-property-mapper
@@ -1535,28 +1542,28 @@ spec:
               access.token.claim: 'true'
               claim.name: email_verified
               jsonType.label: boolean
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/read:document") }}
         name: "read:document"
         description: "Permission to read documents in TPA"
         protocol: openid-connect
         attributes:
           include.in.token.scope: 'true'
           display.on.consent.screen: 'false'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/create:document") }}
         name: "create:document"
         description: "Permission to create documents in TPA"
         protocol: openid-connect
         attributes:
           include.in.token.scope: 'true'
           display.on.consent.screen: 'false'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/update:document") }}
         name: "update:document"
         description: "Permission to update documents in TPA"
         protocol: openid-connect
         attributes:
           include.in.token.scope: 'true'
           display.on.consent.screen: 'false'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/delete:document") }}
         name: "delete:document"
         description: "Permission to delete documents in TPA"
         protocol: openid-connect
@@ -1595,13 +1602,13 @@ spec:
     identityProviderMappers: []
     components:
       org.keycloak.services.clientregistration.policy.ClientRegistrationPolicy:
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Full Scope Disabled/anonymous") }}
           name: Full Scope Disabled
           providerId: scope
           subType: anonymous
           subComponents: {}
           config: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Allowed Client Scopes/authenticated") }}
           name: Allowed Client Scopes
           providerId: allowed-client-templates
           subType: authenticated
@@ -1609,13 +1616,13 @@ spec:
           config:
             allow-default-scopes:
             - 'true'
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Consent Required/anonymous") }}
           name: Consent Required
           providerId: consent-required
           subType: anonymous
           subComponents: {}
           config: {}
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Allowed Client Scopes/anonymous") }}
           name: Allowed Client Scopes
           providerId: allowed-client-templates
           subType: anonymous
@@ -1623,7 +1630,7 @@ spec:
           config:
             allow-default-scopes:
             - 'true'
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Allowed Protocol Mapper Types/anonymous") }}
           name: Allowed Protocol Mapper Types
           providerId: allowed-protocol-mappers
           subType: anonymous
@@ -1638,7 +1645,7 @@ spec:
               - oidc-usermodel-attribute-mapper
               - saml-role-list-mapper
               - saml-user-attribute-mapper
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Allowed Protocol Mapper Types/authenticated") }}
           name: Allowed Protocol Mapper Types
           providerId: allowed-protocol-mappers
           subType: authenticated
@@ -1653,7 +1660,7 @@ spec:
               - oidc-usermodel-attribute-mapper
               - oidc-sha256-pairwise-sub-mapper
               - saml-user-attribute-mapper
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Trusted Hosts/anonymous") }}
           name: Trusted Hosts
           providerId: trusted-hosts
           subType: anonymous
@@ -1663,7 +1670,7 @@ spec:
              - 'true'
             client-uris-must-match:
              - 'true'
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/Max Clients Limit/anonymous") }}
           name: Max Clients Limit
           providerId: max-clients
           subType: anonymous
@@ -1672,14 +1679,14 @@ spec:
             max-clients:
             - '200'
       org.keycloak.keys.KeyProvider:
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/rsa-generated") }}
           name: rsa-generated
           providerId: rsa-generated
           subComponents: {}
           config:
             priority:
             - '100'
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/rsa-enc-generated") }}
           name: rsa-enc-generated
           providerId: rsa-enc-generated
           subComponents: {}
@@ -1688,7 +1695,7 @@ spec:
               - '100'
             algorithm:
               - RSA-OAEP
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/hmac-generated-hs512") }}
           name: hmac-generated-hs512
           providerId: hmac-generated
           subComponents: {}
@@ -1697,7 +1704,7 @@ spec:
               - '100'
             algorithm:
               - HS512
-        - id: {{ uuidv4 }}
+        - id: {{ include "keycloak-realmimport.id" (list $ "components/aes-generated") }}
           name: aes-generated
           providerId: aes-generated
           subComponents: {}
@@ -1707,7 +1714,7 @@ spec:
     internationalizationEnabled: false
     supportedLocales: []
     authenticationFlows:
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Account verification options") }}
         alias: Account verification options
         description: Method with which to verity the existing account
         providerId: basic-flow
@@ -1726,7 +1733,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Verify Existing Account by Re-authentication
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Browser - Conditional OTP") }}
         alias: Browser - Conditional OTP
         description: Flow to determine if the OTP is required for the authentication
         providerId: basic-flow
@@ -1745,7 +1752,7 @@ spec:
             priority: 20
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Direct Grant - Conditional OTP") }}
         alias: Direct Grant - Conditional OTP
         description: Flow to determine if the OTP is required for the authentication
         providerId: basic-flow
@@ -1764,7 +1771,7 @@ spec:
             priority: 20
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/First broker login - Conditional OTP") }}
         alias: First broker login - Conditional OTP
         description: Flow to determine if the OTP is required for the authentication
         providerId: basic-flow
@@ -1783,7 +1790,7 @@ spec:
             priority: 20
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Handle Existing Account") }}
         alias: Handle Existing Account
         description: Handle what to do if there is existing account with same email/username
           like authenticated identity provider
@@ -1803,7 +1810,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Account verification options
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Reset - Conditional OTP") }}
         alias: Reset - Conditional OTP
         description: Flow to determine if the OTP should be reset or not. Set to REQUIRED
           to force.
@@ -1823,7 +1830,7 @@ spec:
             priority: 20
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/User creation or linking") }}
         alias: User creation or linking
         description: Flow for the existing/non-existing user alternatives
         providerId: basic-flow
@@ -1843,7 +1850,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Handle Existing Account
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/Verify Existing Account by Re-authentication") }}
         alias: Verify Existing Account by Re-authentication
         description: Reauthentication of existing account
         providerId: basic-flow
@@ -1862,7 +1869,7 @@ spec:
             autheticatorFlow: true
             flowAlias: First broker login - Conditional OTP
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/browser") }}
         alias: browser
         description: browser based authentication
         providerId: basic-flow
@@ -1893,7 +1900,7 @@ spec:
             autheticatorFlow: true
             flowAlias: forms
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/clients") }}
         alias: clients
         description: Base authentication for clients
         providerId: client-flow
@@ -1924,7 +1931,7 @@ spec:
             priority: 40
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/direct grant") }}
         alias: direct grant
         description: OpenID Connect Resource Owner Grant
         providerId: basic-flow
@@ -1949,7 +1956,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Direct Grant - Conditional OTP
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/docker auth") }}
         alias: docker auth
         description: Used by Docker clients to authenticate against the IDP
         providerId: basic-flow
@@ -1962,7 +1969,7 @@ spec:
             priority: 10
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/first broker login") }}
         alias: first broker login
         description: Actions taken after first broker login with identity provider account,
           which is not yet linked to any Keycloak account
@@ -1983,7 +1990,7 @@ spec:
             autheticatorFlow: true
             flowAlias: User creation or linking
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/forms") }}
         alias: forms
         description: Username, password, otp and other auth forms.
         providerId: basic-flow
@@ -2002,7 +2009,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Browser - Conditional OTP
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/registration") }}
         alias: registration
         description: registration flow
         providerId: basic-flow
@@ -2016,7 +2023,7 @@ spec:
             autheticatorFlow: true
             flowAlias: registration form
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/registration form") }}
         alias: registration form
         description: registration form
         providerId: form-flow
@@ -2047,7 +2054,7 @@ spec:
             priority: 70
             autheticatorFlow: false
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/reset credentials") }}
         alias: reset credentials
         description: Reset credentials for a user if they forgot their password or something
         providerId: basic-flow
@@ -2078,7 +2085,7 @@ spec:
             autheticatorFlow: true
             flowAlias: Reset - Conditional OTP
             userSetupAllowed: false
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticationFlows/saml ecp") }}
         alias: saml ecp
         description: SAML ECP Profile Authentication Flow
         providerId: basic-flow
@@ -2092,11 +2099,11 @@ spec:
             autheticatorFlow: false
             userSetupAllowed: false
     authenticatorConfig:
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticatorConfig/create unique user config") }}
         alias: create unique user config
         config:
           require.password.update.after.registration: 'false'
-      - id: {{ uuidv4 }}
+      - id: {{ include "keycloak-realmimport.id" (list $ "authenticatorConfig/review profile config") }}
         alias: review profile config
         config:
           update.profile.on.first.login: missing
