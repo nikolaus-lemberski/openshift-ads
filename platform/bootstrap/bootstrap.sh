@@ -85,7 +85,7 @@ oc get storageclass -o jsonpath='{.items[*].metadata.annotations.storageclass\.k
   || warn "no default StorageClass - GitLab, Quay, Vault etc. need one"
 oc get storageclass openshift-storage.noobaa.io >/dev/null 2>&1 \
   || warn "StorageClass openshift-storage.noobaa.io missing - Quay and TPA need the ODF Multicloud Object Gateway"
-# Argo CD (cloning from GitLab), Tekton Chains/cosign (Quay, Rekor, TUF) and the OIDC logins expect
+# Argo CD (cloning from GitLab), Chains and the pipeline tasks (Quay, Fulcio, Rekor, TUF) and the OIDC logins expect
 # a publicly trusted *.apps certificate, as RHDP provides it (cert-manager + Let's Encrypt).
 if ! curl -s -o /dev/null "https://console-openshift-console.${APPS_DOMAIN}"; then
   if [[ "${ALLOW_UNTRUSTED_INGRESS:-}" != "true" ]]; then

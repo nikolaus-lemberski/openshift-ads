@@ -88,7 +88,7 @@ node limit.
 |---|---|
 | OpenShift 4.20+, cluster-admin | see the cluster size above |
 | ODF | default StorageClass, and the Multicloud Object Gateway (`openshift-storage.noobaa.io`, S3 route `s3-openshift-storage`) for Quay and TPA |
-| Trusted certificate for `*.apps` | Argo CD clones from GitLab, Chains/cosign talk to Quay, Rekor and TUF, OIDC logins go to Keycloak, all with TLS verification. RHDP uses cert-manager with Let's Encrypt. `bootstrap.sh` stops if the certificate isn't trusted |
+| Trusted certificate for `*.apps` | Argo CD clones from GitLab, Chains talks to Quay, the pipeline tasks (cosign, Conforma, gitsign) to Quay, Fulcio, Rekor and TUF, OIDC logins go to Keycloak, all with TLS verification. RHDP uses cert-manager with Let's Encrypt. `bootstrap.sh` stops if the certificate isn't trusted |
 | This repository on a Git server | public, or private with a read-only deploy key (see below) |
 
 ```bash
@@ -426,6 +426,6 @@ VERIFY_COMMITS=true ./scripts/test-app.sh claims-api  # with "Verify commit sign
   `wait-for-signed-build` therefore waits for `chains.tekton.dev/signed=true` on the tag-promote run
   before validating.
 - **Quarkus template, shared secrets:** the pipelines use the Vault entries seeded by the platform
-  (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, cosign key, webhook
-  secret). `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
+  (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, webhook
+  secret). There is no signing key: Chains and the SBOM attestation sign keyless. `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
   a re-created app with the same name just pushes new tags.
