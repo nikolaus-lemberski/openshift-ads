@@ -86,8 +86,9 @@ spec:
         echo "Rendered Deployment ($(params.ENVIRONMENT)):" >&2
         grep -E '^\s+image:|replicas:' /tmp/deployment.yaml >&2
 
+        case "$(uname -m)" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; *) ARCH="$(uname -m)" ;; esac   # ppc64le, s390x
         curl -s -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
-          "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux-amd64" \
+          "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux-${ARCH}" \
           --output /tmp/roxctl || exit 1
         chmod +x /tmp/roxctl
 

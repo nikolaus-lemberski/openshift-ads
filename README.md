@@ -152,8 +152,8 @@ Parasol Insurance app):
 - **Newer operators than upstream** (OCP 4.22): Trusted Artifact Signer 1.5 needs
   the `v1` Securesign and no longer runs a `cli-server`, so the Quarkus
   pipeline uses `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (Conforma: `rhtas/ec-rhel9:0.9`, SBOMs:
-  `rh-syft-tech-preview/syft-rhel9:1.29.0`, a **Technology Preview** image); ACS 5.0 serves roxctl only as
-  `roxctl-linux-amd64`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
+  `rh-syft-tech-preview/syft-rhel9:1.29.0`, a **Technology Preview** image); ACS 5.0 no longer serves
+  `roxctl-linux`, only `roxctl-linux-<arch>`; the ACS tasks pick it with `uname -m`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
   admins create one ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
   it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`

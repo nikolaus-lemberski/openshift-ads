@@ -21,8 +21,14 @@ ${{ values.description }}
 | Create a GitLab release for a tag | `${{ values.name }}-release-promote`: wait for the signed image of that tag, Conforma, commit tag and digest to `app/values/values-prod.yaml` | Argo CD deploys to **`${{ values.name }}-prod`** |
 
 Images: `${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}` (Image Registry tab), each with its
-SBOM as a signed attestation. All environments run the image by digest, i.e. exactly
-the image the pipeline scanned, signed and validated.
+SBOM as a signed attestation. All environments run the image by digest: dev the image the push
+pipeline scanned, preprod and prod the signed image that passed Conforma.
+
+Base images float on the minor tag (`ubi9/openjdk-21:1.24` for the build,
+`ubi9/openjdk-21-runtime:1.24` in the `Containerfile`), so every build picks up Red Hat's CVE
+fixes without a template change. Two builds of the same commit can therefore differ and show
+different ACS results. Promotion does not rebuild: prod runs the exact image the tag build
+produced. Pin a full tag (`1.24-<build>`) only if a rebuild must be identical.
 Deployment manifests: [`${{ values.gitlabGroup }}/${{ values.name }}-gitops`](https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops).
 
 Check the signature (Tekton Chains, keyless) and get the SBOM of an image:
