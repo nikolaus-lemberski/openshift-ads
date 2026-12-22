@@ -7,6 +7,8 @@ metadata:
     name: gitlab-redis
   name: gitlab-redis
 spec:
+  strategy:
+    type: Recreate   # ReadWriteOnce volume: a rolling update can't attach it twice
   selector:
     matchLabels:
       name: gitlab-redis

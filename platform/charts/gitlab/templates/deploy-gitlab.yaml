@@ -8,6 +8,8 @@ metadata:
   name: gitlab
 spec:
   replicas: 1
+  strategy:
+    type: Recreate   # ReadWriteOnce volume
   selector:
     matchLabels:
       app: gitlab
