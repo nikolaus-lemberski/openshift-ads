@@ -6,11 +6,14 @@ spec:
     namespace: {{ .Values.keycloak.namespace }}
     server: https://kubernetes.default.svc
   project: default
+  # The realm import renders new random ids on every run, and Keycloak imports a realm only once:
+  # after the first sync, Argo CD leaves the realm spec alone. (A recursive jq path over the ids
+  # broke every later sync with RespectIgnoreDifferences: "expected slice, but got map".)
   ignoreDifferences:
     - group: k8s.keycloak.org
       kind: KeycloakRealmImport
-      jqPathExpressions:
-        - .. | (.id, .containerId, .secret)? | strings
+      jsonPointers:
+        - /spec/realm
   source:
 {{ include "app-of-apps.source" (list . "keycloak") | indent 4 }}
     helm:
