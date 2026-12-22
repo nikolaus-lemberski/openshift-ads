@@ -33,6 +33,12 @@ spec:
       type: string
       description: The address:port of the ACS Central endpoint
       default: "central-stackrox.${{ values.cluster_subdomain }}:443"
+    - name: ROX_CLUSTER
+      type: string
+      description: >-
+        ACS cluster name (SecuredCluster clusterName) the app is deployed to: Central adds the
+        context of the target namespace <name>-<ENVIRONMENT> (network policies, RBAC)
+      default: local-cluster
     - name: ROX_SECRET_NAME
       type: string
       description: Name of the secret containing the ACS API token (key rox_api_token)
@@ -74,7 +80,7 @@ spec:
         SET=()
         [ -n "$(params.IMAGE_TAG)" ] && SET+=(--set-string "image.tag=$(params.IMAGE_TAG)")
         [ -n "$(params.IMAGE_DIGEST)" ] && SET+=(--set-string "image.digest=$(params.IMAGE_DIGEST)")
-        helm template "${{ values.name }}" /tmp/gitops/app \
+        helm template "${{ values.name }}" /tmp/gitops/app --namespace "${{ values.name }}-$(params.ENVIRONMENT)" \
           -f "/tmp/gitops/app/values/values-$(params.ENVIRONMENT).yaml" "${SET[@]}" \
           --show-only templates/deployment.yaml > /tmp/deployment.yaml || exit 1
         echo "Rendered Deployment ($(params.ENVIRONMENT)):" >&2
@@ -90,6 +96,7 @@ spec:
           -e "${ROX_CENTRAL_ENDPOINT}" \
           --retries 10 --retry-delay 10 \
           --output json \
+          --cluster "$(params.ROX_CLUSTER)" \
           --file /tmp/deployment.yaml \
           > /tmp/check-output/deployment-check.json
         CHECK_EXIT=$?

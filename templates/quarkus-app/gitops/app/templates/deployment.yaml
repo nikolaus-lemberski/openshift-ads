@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: ${{ values.name }}
+  namespace: {{ .Release.Namespace }}   # Argo CD: destination namespace; lets the ACS check see it
   labels:
     app: ${{ values.name }}
     app.kubernetes.io/name: ${{ values.name }}
@@ -25,6 +26,7 @@ spec:
         app.kubernetes.io/part-of: ${{ values.name }}-{{ .Values.environment }}
         backstage.io/kubernetes-id: ${{ values.name }}
     spec:
+      automountServiceAccountToken: false   # the app doesn't call the Kubernetes API
       containers:
         - name: ${{ values.name }}
           # By digest: runs exactly the image the pipeline scanned, signed and validated
@@ -34,6 +36,15 @@ spec:
           image: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}:{{ .Values.image.tag | default "latest" }}"
           {{- end }}
           imagePullPolicy: IfNotPresent   # a digest never changes; tags are Git tags
+          # What the restricted-v2 SCC enforces anyway, stated in the manifest so the ACS
+          # deployment check (which only sees the manifest) doesn't flag it
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           ports:
             - containerPort: 8080
               protocol: TCP

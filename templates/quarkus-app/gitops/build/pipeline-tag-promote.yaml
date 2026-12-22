@@ -96,8 +96,10 @@ spec:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
     - name: acs-deployment-check
+      # after the scan: Central knows the image then, so image policies (fixable CVEs) are
+      # evaluated on every run, not only when the image happens to be cached already
       runAfter:
-        - build-tagged-image
+        - acs-image-scan
       taskRef:
         name: acs-deployment-check-secured
       params:

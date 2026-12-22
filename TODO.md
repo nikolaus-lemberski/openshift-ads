@@ -1,6 +1,8 @@
 # TODO: improvements adopted from the TSSC workshop
 
-Phases 1 and 2 are done (tested on the demo cluster with app `p12test`).
+Phases 1 and 2 are done (tested on the demo cluster with app `p12test`, then again end to end on a
+fresh cluster, 2026-12-22, app `p12verify`: bootstrap, all 18 Argo CD apps healthy, push / tag /
+release pipelines green, Conforma 33/0, SBOM in Quay, dev/preprod/prod by the same digest).
 
 Source: RHPDS workshop "Build secured dev workflows" (TSSC). Its pipelines, tasks and templates are in
 the public repos
@@ -46,6 +48,21 @@ Dev Spaces.
 - [x] Delete `task-rollout-restart.yaml` and its RBAC if nothing uses it anymore
 - [x] Update README (scripts needed no change) (demo script, trusted supply chain table) and `templates/quarkus-app/source/docs/index.md`
 - [x] Verify: a push creates a GitOps commit, Argo CD rolls out dev by digest; preprod and prod run the digest of the tag build that Conforma checked
+
+### Follow-ups from the fresh-cluster test
+
+- [x] ACS deployment check: evaluate the Deployment in its real namespace (`metadata.namespace:
+      {{ .Release.Namespace }}` + `helm template --namespace <name>-<env>`; roxctl's
+      `--namespace` only adds context and still reports `default`), `--cluster local-cluster`
+      for that context, and run it after `acs-image-scan` so image policies are evaluated on
+      every run (the first run on a cold scanner missed them)
+- [x] `app/templates/deployment.yaml`: `automountServiceAccountToken: false` and a restricted
+      `securityContext` (fixes the two MEDIUM deploy-time violations)
+- [ ] `cosign attach sbom` is deprecated (cosign warns on every run): switch to a signed SBOM
+      attestation (`cosign attest --type cyclonedx`), ideally with Phase 4 keyless signing
+- [ ] Remaining deploy-time violations come from the base image `ubi9/openjdk-21-runtime:1.20`
+      (HIGH: fixable CVEs; LOW: `microdnf`/`rpm` in the image): bump to the latest tag; the
+      package-manager policy stays (LOW)
 
 ## Phase 3: commit signing (gitsign) as an optional golden-path feature
 
