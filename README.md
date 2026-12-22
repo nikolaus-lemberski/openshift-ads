@@ -303,7 +303,7 @@ Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus 
 | OpenShift Pipelines + Tekton Chains | Runs the pipelines; Chains signs the images and writes SLSA provenance attestations |
 | Trusted Artifact Signer | Sigstore services (Fulcio, Rekor, TUF) and the cosign key Chains signs with; with the template option "Verify commit signatures" also keyless gitsign commit signatures (Fulcio certificate for the Keycloak login) |
 | Advanced Cluster Security | `roxctl image scan` and `image check` against the cluster's security policies; `deployment check` of the Deployment Argo CD will roll out (rendered from the GitOps repo) against the deploy-time policies |
-| Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility. The SBOM (syft, CycloneDX) is also attached to the image in Quay: `cosign download sbom <image>@<digest>` |
+| Trusted Profile Analyzer | Stores the SBOM of every build for supply chain visibility. The SBOM (syft, CycloneDX) is also stored with the image in Quay as a signed attestation: keyless, Fulcio certificate for the pipeline ServiceAccount (`https://kubernetes.io/namespaces/<name>-dev/serviceaccounts/pipeline`, issuer `https://kubernetes.default.svc`), logged in Rekor |
 | Conforma (Enterprise Contract) | Verifies signature, attestation and policy before a promotion |
 | SonarQube | Code quality gate in the push pipeline |
 | Quay | Image registry, shown in the RHDH **Image Registry** tab |
@@ -330,7 +330,7 @@ Registry (Quay), SonarQube, GitLab, Docs, plus links to the GitOps repo and the 
    **Argo CD** tab (4 apps), source and GitOps repos in GitLab.
 3. Dev is up: the push pipeline ends with a GitOps commit "Deploy latest to dev" that pins the new
    image digest. Open **App (dev)** from the links (environment `dev`, version `latest`).
-   **Image Registry** tab shows `latest` and the attached SBOM (`sha256-….sbom`).
+   **Image Registry** tab shows `latest` with its signature and attestations (`sha256-….sig` / `.att`; the `.att` holds the Chains provenance and the signed SBOM).
 4. Promote to preprod: in GitLab **Code → Tags → New tag** `v1.0.0` (or `git tag` + push).
    CI shows `tag-promote`, then `validate`. The GitOps repo gets a commit "Deploy v1.0.0 to
    preprod" and **App (preprod)** shows `v1.0.0` (~8 min in total).

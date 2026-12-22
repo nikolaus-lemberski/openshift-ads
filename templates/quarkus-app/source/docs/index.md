@@ -21,9 +21,21 @@ ${{ values.description }}
 | Create a GitLab release for a tag | `${{ values.name }}-release-promote`: wait for the signed image of that tag, Conforma, commit tag and digest to `app/values/values-prod.yaml` | Argo CD deploys to **`${{ values.name }}-prod`** |
 
 Images: `${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}` (Image Registry tab), each with its
-SBOM attached (`cosign download sbom <image>@<digest>`). All environments run the image by digest, i.e. exactly
+SBOM as a signed attestation. All environments run the image by digest, i.e. exactly
 the image the pipeline scanned, signed and validated.
 Deployment manifests: [`${{ values.gitlabGroup }}/${{ values.name }}-gitops`](https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops).
+
+Get and check the SBOM of an image:
+
+```bash
+cosign initialize --mirror=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }} \
+  --root=https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }}/root.json   # once
+cosign verify-attestation --type cyclonedx \
+  --certificate-identity https://kubernetes.io/namespaces/${{ values.namespace }}/serviceaccounts/pipeline \
+  --certificate-oidc-issuer https://kubernetes.default.svc \
+  ${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@<digest> \
+  | jq -r .payload | base64 -d | jq .predicate > sbom.json
+```
 
 ```bash
 git tag v1.0.0 && git push origin v1.0.0           # -> preprod

@@ -58,13 +58,13 @@ Dev Spaces.
       every run (the first run on a cold scanner missed them)
 - [x] `app/templates/deployment.yaml`: `automountServiceAccountToken: false` and a restricted
       `securityContext` (fixes the two MEDIUM deploy-time violations)
-- [ ] `cosign attach sbom` is deprecated (cosign warns on every run): switch to a signed SBOM
-      attestation (`cosign attest --type cyclonedx`), keyless with the pipeline ServiceAccount
-      token: Fulcio issuer `https://kubernetes.default.svc` (`type: kubernetes`, client ID
-      `sigstore`) + projected token (audience `sigstore`) in `task-generate-sbom.yaml`, identity
-      `https://kubernetes.io/namespaces/<name>-dev/serviceaccounts/pipeline`. Drafted, not yet
-      tested on the cluster; check Conforma still passes with the extra attestation in `.att`,
-      then update README / app docs (`cosign download sbom` → `cosign verify-attestation --type cyclonedx`)
+- [x] Signed SBOM attestation instead of the deprecated `cosign attach sbom`: `cosign attest --type
+      cyclonedx`, keyless with the pipeline ServiceAccount: Fulcio issuer `https://kubernetes.default.svc`
+      (`type: kubernetes`, client ID `sigstore`) + projected token (audience `sigstore`) in
+      `task-generate-sbom.yaml`; identity `https://kubernetes.io/namespaces/<name>-dev/serviceaccounts/pipeline`.
+      No Keycloak, no token refresher. Tested with app `p3att`: attestation in Rekor and verified,
+      Conforma still 33/0/0 (it only uses the attestations its key verifies), preprod and prod OK;
+      README and app docs show `cosign verify-attestation --type cyclonedx`
 - [x] Base image `ubi9/openjdk-21-runtime` and the Maven/Sonar builder `ubi9/openjdk-21` 1.20 → 1.24
       (floating minor tag, pulled fresh by every build). Image scan IMPORTANT 132 → 83, MODERATE
       493 → 357. The HIGH "Fixable Severity at least Important" stays until the next base image
