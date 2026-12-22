@@ -415,6 +415,9 @@ VERIFY_COMMITS=true ./scripts/test-app.sh claims-api  # with "Verify commit sign
   exactly three namespaces exist per app. Promotions are commits to the GitOps repo (no merge
   request): the tag or release is the approval. The promote pipelines don't rebuild for prod: the
   release promotes the image the tag build pushed and Chains signed.
+- **No Pipelines as Code.** The pipelines live in the app's GitOps repo, owned by the platform
+  team, and a GitLab webhook starts them. Pipeline definitions in the source repo would hand them
+  to the app team.
 
 ## Good to know
 
@@ -439,3 +442,8 @@ VERIFY_COMMITS=true ./scripts/test-app.sh claims-api  # with "Verify commit sign
   (GitLab root token, Quay robot, ACS, SonarQube admin, TPA client, webhook
   secret). There is no signing key: Chains and the SBOM attestation sign keyless. `cleanup-app.sh` leaves the Quay repo `parasol/<name>` and the SonarQube project behind;
   a re-created app with the same name just pushes new tags.
+- **Upgrading a cluster that ran the old keyed signing setup:** keyless Chains does not remove the
+  old key. Delete the Secret `signing-secrets` in `openshift-pipelines` and the TektonInstallerSet
+  `chain-secret-*` that owns it: the Pipelines operator recreates both, the Secret empty. Then
+  delete `kv/secrets/rhtas/cosign-private-key` and `cosign-public-key` in Vault. A fresh install
+  has nothing to delete.

@@ -20,7 +20,10 @@ spec:
       securityContext:
         fsGroup: 1001   # volume writable for the RHEL image's redis user (the gitlab SA runs as anyuid: no fsGroup by default)
       containers:
-      - image: registry.redhat.io/rhel9/redis-7:latest
+      # Pinned build. Upgrading from the old Docker Hub redis image: that one mounted the volume at
+      # /var/lib/redis, this one at /var/lib/redis/data, so old data at the PVC root is not read.
+      # GitLab Redis is a cache; starting empty is fine.
+      - image: registry.redhat.io/rhel9/redis-7:9.9-1797956864
         livenessProbe:
           exec:
             command:
