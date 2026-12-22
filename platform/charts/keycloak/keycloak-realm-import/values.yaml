@@ -11,7 +11,7 @@ hook:
   image:
     repository: registry.redhat.io/openshift4/ose-cli-rhel9
     pullPolicy: IfNotPresent
-    tag: "v4.20"
+    tag: "v4.22"
   serviceAccount:
     create: true
     name: ""
