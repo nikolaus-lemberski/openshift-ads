@@ -15,7 +15,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: webhook-setup
-          image: quay.io/agnosticd/ee-multicloud:latest
+          image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.20
           env:
             - name: GITLAB_HOST
               value: "${{ values.gitlab_host }}"

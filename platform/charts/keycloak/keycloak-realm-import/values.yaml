@@ -9,9 +9,9 @@ realm:
 
 hook:
   image:
-    repository: quay.io/cloud-architecture-workshop/wait-for-statefulset-job
+    repository: registry.redhat.io/openshift4/ose-cli-rhel9
     pullPolicy: IfNotPresent
-    tag: "1c68180"
+    tag: "v4.20"
   serviceAccount:
     create: true
     name: ""
@@ -24,7 +24,7 @@ hook:
     capabilities:
       drop:
         - ALL
-  maxTimeToWait: 120000
+  maxSecondsToWait: 120
 
 users:
   users:

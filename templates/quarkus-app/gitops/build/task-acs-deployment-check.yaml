@@ -55,8 +55,8 @@ spec:
       emptyDir: {}
   steps:
     - name: check
-      # helm + git + curl (same image as update-manifest)
-      image: quay.io/agnosticd/ee-multicloud:latest
+      # helm + git + curl: the Red Hat OpenShift GitOps (Argo CD) image
+      image: registry.redhat.io/openshift-gitops-1/argocd-rhel9:v1.23.0
       env:
         - name: ROX_API_TOKEN
           valueFrom:

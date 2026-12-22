@@ -26,7 +26,7 @@ publish:
     project: platform-catalog
     description: Catalog entities of the demo platform (System parasol-insurance)
 
-image: quay.io/agnosticd/ee-multicloud:latest
+image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.20
 
 cnpg:
   channel: stable-v1

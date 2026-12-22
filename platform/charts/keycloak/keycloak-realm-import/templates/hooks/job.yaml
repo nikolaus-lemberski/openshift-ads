@@ -32,6 +32,16 @@ spec:
                   fieldPath: metadata.namespace
             - name: STATEFULSET
               value: {{ .Values.keycloak.name }}
-            - name: MAX_TIME_TO_WAIT_MS
-              value: "{{ .Values.hook.maxTimeToWait }}"
+            - name: MAX_SECONDS
+              value: "{{ .Values.hook.maxSecondsToWait }}"
+          # Waits until the Keycloak operator has created the StatefulSet and it is ready.
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              end=$((SECONDS + MAX_SECONDS))
+              until oc get statefulset "$STATEFULSET" -n "$NAMESPACE" >/dev/null 2>&1; do
+                (( SECONDS < end )) || { echo "StatefulSet $STATEFULSET not found"; exit 1; }
+                sleep 5
+              done
+              oc rollout status statefulset/"$STATEFULSET" -n "$NAMESPACE" --timeout="$(( end > SECONDS ? end - SECONDS : 1 ))s"
       restartPolicy: Never
