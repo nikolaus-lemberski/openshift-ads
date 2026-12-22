@@ -7,7 +7,8 @@ spec:
   description: >-
     Set image.tag and image.digest in app/values/values-<ENVIRONMENT>.yaml of the GitOps
     repository and push to main. Argo CD application <name>-<ENVIRONMENT> then rolls out the
-    image by digest, i.e. exactly the image that was scanned, signed and validated.
+    image by digest: for dev the image the push pipeline scanned, for preprod and prod the
+    signed image that passed Conforma.
   params:
     - name: ENVIRONMENT
       type: string

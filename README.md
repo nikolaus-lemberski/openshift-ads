@@ -22,9 +22,11 @@ No tickets, no manual steps, no credentials in Git.
              GitLab (source + GitOps repos) ──► Argo CD ──► OpenShift namespaces
                              │
                              ▼
-      Tekton pipeline: build & test ─► SonarQube ─► ACS scan + checks ─► SBOM → Quay + TPA
-                       ─► Chains + Trusted Artifact Signer (signature, provenance)
-                       ─► Conforma policy check ─► GitOps commit of the image digest (dev / preprod / prod)
+      push      build & test ─► SonarQube ─► ACS scan + checks ─► SBOM → Quay + TPA
+                ─► GitOps commit of the image digest ─► dev
+      tag       build ─► ACS ─► SBOM ─► Chains + Trusted Artifact Signer (signature, provenance)
+                ─► Conforma policy check ─► GitOps commit of the image digest ─► preprod
+      release   signed tag image ─► Conforma policy check ─► GitOps commit of the digest ─► prod
 ```
 
 ## Platform components
@@ -320,8 +322,9 @@ Developer ──► RHDH form ──► GitLab <group>/<name>          (Quarkus 
 
 Signing proves an image's integrity and origin, not that it is free of vulnerabilities.
 
-All environments run the image **by digest** (`image@sha256:…`): exactly the image that was
-scanned, signed and validated, even if a tag is moved later. The tag is only the version the app
+All environments run the image **by digest** (`image@sha256:…`), even if a tag is moved later:
+dev runs exactly the image that was scanned, preprod and prod the image that was scanned, signed
+and validated by Conforma. The tag is only the version the app
 shows. Every environment runs 0 replicas until its first deployment (dev: the first push
 pipeline). Deployments and promotions are commits to the GitOps repo. Its webhook to Argo CD makes them sync right away instead of after the ~3 min polling interval.
 Images go to `quay.<apps-domain>/parasol/<name>`; push-to-create makes them public, so the
