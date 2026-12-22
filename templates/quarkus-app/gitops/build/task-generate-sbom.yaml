@@ -5,8 +5,8 @@ metadata:
   namespace: ${{ values.namespace }}
 spec:
   description: >-
-    Generate a CycloneDX 1.6 SBOM for a container image using syft (Red Hat build) and attach it
-    to the image in the registry (cosign attach sbom). Scans OS packages and Java archives
+    Generate a CycloneDX 1.6 SBOM for a container image using syft (Red Hat build) and store it
+    as a signed attestation of the image (cosign attest, keyless via Fulcio). Scans OS packages and Java archives
     (JAR/WAR/EAR) including license enrichment from Maven Central.
   params:
     - name: IMAGE
@@ -24,14 +24,34 @@ spec:
       type: string
       description: Path within the source workspace to write the SBOM file
       default: sbom/sbom-cyclonedx.json
+    - name: TUF_URL
+      type: string
+      default: "https://tuf-trusted-artifact-signer.${{ values.cluster_subdomain }}"
+    - name: FULCIO_URL
+      type: string
+      default: "https://fulcio-server-trusted-artifact-signer.${{ values.cluster_subdomain }}"
+    - name: REKOR_URL
+      type: string
+      default: "https://rekor-server-trusted-artifact-signer.${{ values.cluster_subdomain }}"
+    - name: SIGNER_IDENTITY
+      type: string
+      description: Certificate identity of the pipeline ServiceAccount (Fulcio, issuer type kubernetes)
+      default: "https://kubernetes.io/namespaces/${{ values.namespace }}/serviceaccounts/pipeline"
   workspaces:
     - name: source
     - name: dockerconfig
-      description: Docker config for registry authentication (pull for syft, push for cosign attach)
+      description: Docker config for registry authentication (pull for syft, push for cosign attest)
       optional: true
   volumes:
-    - name: docker-config   # shared by generate-sbom (writes it) and attach-sbom
+    - name: docker-config   # shared by generate-sbom (writes it) and attest-sbom
       emptyDir: {}
+    - name: sigstore-token  # OIDC token of the pipeline ServiceAccount for Fulcio
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: sigstore
+              expirationSeconds: 600
+              path: token
   stepTemplate:
     env:
       - name: HOME
@@ -108,20 +128,38 @@ spec:
         print(f'  Total components: {len(components)}')
         print(f'  Components with license info: {licenses_count}')
         "
-    - name: attach-sbom
-      # Stores the SBOM next to the image in Quay (tag sha256-<digest>.sbom), so it travels with
-      # the image: cosign download sbom <image@digest>
+    - name: attest-sbom
+      # Signed SBOM attestation (in-toto, predicate type https://cyclonedx.org/bom) next to the
+      # image in Quay, instead of the unsigned, deprecated `cosign attach sbom`. Keyless: Fulcio
+      # issues a short-lived certificate for this pipeline's ServiceAccount (projected token,
+      # issuer https://kubernetes.default.svc), the signature is logged in Rekor.
       image: registry.redhat.io/rhtas/cosign-rhel9:1.3.2
       workingDir: $(workspaces.source.path)
+      volumeMounts:
+        - name: sigstore-token
+          mountPath: /var/run/sigstore
+          readOnly: true
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
         unset SSL_CERT_DIR   # see generate-sbom (this image has a CA bundle)
-        cosign attach sbom \
-          --sbom "$(params.SBOM_OUTPUT_PATH)" \
+        export TUF_ROOT=/tmp/tuf
+        cosign initialize --mirror="$(params.TUF_URL)" --root="$(params.TUF_URL)/root.json"
+
+        cosign attest --yes \
           --type cyclonedx \
+          --predicate "$(params.SBOM_OUTPUT_PATH)" \
+          --identity-token "$(cat /var/run/sigstore/token)" \
+          --fulcio-url "$(params.FULCIO_URL)" \
+          --rekor-url "$(params.REKOR_URL)" \
           --allow-insecure-registry \
-          "$(params.IMAGE)" 2>&1 | grep -v -i deprecat || true
-        # fail if the SBOM didn't make it to the registry
-        cosign tree "$(params.IMAGE)" 2>&1 | tee /tmp/tree.txt
-        grep -q -i 'SBOM' /tmp/tree.txt || { echo "ERROR: SBOM not attached to $(params.IMAGE)" >&2; exit 1; }
+          "$(params.IMAGE)"
+
+        # fail if the attestation can't be verified for this pipeline's identity
+        cosign verify-attestation \
+          --type cyclonedx \
+          --certificate-identity "$(params.SIGNER_IDENTITY)" \
+          --certificate-oidc-issuer https://kubernetes.default.svc \
+          --rekor-url "$(params.REKOR_URL)" \
+          "$(params.IMAGE)" > /dev/null
+        echo "SBOM attestation signed by $(params.SIGNER_IDENTITY) and verified."
