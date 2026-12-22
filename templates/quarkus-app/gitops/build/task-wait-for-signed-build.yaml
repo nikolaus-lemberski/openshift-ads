@@ -19,7 +19,7 @@ spec:
       default: "1800"
   steps:
     - name: wait
-      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.20
+      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
       script: |
         #!/usr/bin/env bash
         set -uo pipefail

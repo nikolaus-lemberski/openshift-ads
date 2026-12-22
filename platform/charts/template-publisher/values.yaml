@@ -26,7 +26,7 @@ publish:
     project: platform-catalog
     description: Catalog entities of the demo platform (System parasol-insurance)
 
-image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.20
+image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.22
 
 cnpg:
   channel: stable-v1

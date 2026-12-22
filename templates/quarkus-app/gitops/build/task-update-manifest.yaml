@@ -29,7 +29,7 @@ spec:
         secretName: gitlab-token
   steps:
     - name: commit
-      image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.20
+      image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.22
       volumeMounts:
         - name: gitlab-token
           mountPath: /secrets/gitlab-token

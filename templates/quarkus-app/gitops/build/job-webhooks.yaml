@@ -15,7 +15,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: webhook-setup
-          image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.20
+          image: registry.redhat.io/openshift4/ose-tools-rhel9:v4.22
           env:
             - name: GITLAB_HOST
               value: "${{ values.gitlab_host }}"

@@ -15,7 +15,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: api-token-generator
-          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.20
+          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
           env:
             - name: VAULT_NAMESPACE
               value: {{ .Values.vault.namespace | quote }}

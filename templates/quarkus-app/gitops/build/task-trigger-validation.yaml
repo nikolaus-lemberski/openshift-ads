@@ -17,7 +17,7 @@ spec:
       description: The git tag being promoted
   steps:
     - name: trigger
-      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.20
+      image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
       script: |
         #!/usr/bin/env bash
         set -euo pipefail
