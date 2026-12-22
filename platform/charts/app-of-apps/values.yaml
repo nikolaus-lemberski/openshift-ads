@@ -27,7 +27,7 @@ vault:
 
 externalSecrets:
   name: external-secrets
-  namespace: external-secrets
+  namespace: external-secrets-operator   # operator; External Secrets itself runs in external-secrets
 
 openshiftPipelines:
   name: openshift-pipelines

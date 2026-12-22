@@ -1,2 +1,11 @@
-external-secrets:
-  installCRDs: true
+operator:
+  namespace: external-secrets-operator
+  channel: stable-v1
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+
+vault:
+  namespace: vault
+  name: vault
+  auth:
+    namespace: default
