@@ -109,7 +109,7 @@ data:
           headers:
             X-Requested-With: XMLHttpRequest
           changeOrigin: true
-          secure: false
+          secure: true
 
     kubernetes:
       serviceLocatorMethod:

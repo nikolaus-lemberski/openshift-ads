@@ -152,7 +152,6 @@ spec:
           --identity-token "$(cat /var/run/sigstore/token)" \
           --fulcio-url "$(params.FULCIO_URL)" \
           --rekor-url "$(params.REKOR_URL)" \
-          --allow-insecure-registry \
           "$(params.IMAGE)"
 
         # fail if the attestation can't be verified for this pipeline's identity

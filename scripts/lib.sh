@@ -18,7 +18,7 @@ detect_env() {
 
 gitlab_api() {   # gitlab_api <path> [curl args...]
   local api_path="$1"; shift
-  curl -sk -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "https://${GITLAB_HOST}/api/v4${api_path}" "$@"
+  curl -s -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "https://${GITLAB_HOST}/api/v4${api_path}" "$@"
 }
 
 urlencode() { python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
@@ -87,7 +87,7 @@ rhdh_token() {
 
 rhdh() {   # rhdh <path> [curl args...]
   local p="$1"; shift
-  curl -sk -H "Authorization: Bearer ${RHDH_TOKEN}" -H 'Content-Type: application/json' "https://${RHDH_HOST}${p}" "$@"
+  curl -s -H "Authorization: Bearer ${RHDH_TOKEN}" -H 'Content-Type: application/json' "https://${RHDH_HOST}${p}" "$@"
 }
 
 rhdh_run_task() {   # rhdh_run_task <json body>  - starts a scaffolder task, waits, prints step results

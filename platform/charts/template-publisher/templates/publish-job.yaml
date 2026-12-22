@@ -54,8 +54,7 @@ spec:
           args:
             - |
               set -euo pipefail
-              export GIT_SSL_NO_VERIFY=true
-              api() { curl -sk --fail -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "https://${GITLAB_HOST}/api/v4$1" "${@:2}"; }
+              api() { curl -s --fail -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" "https://${GITLAB_HOST}/api/v4$1" "${@:2}"; }
               json() { python3 -c "import sys,json; print(json.load(sys.stdin).get('$1',''))"; }
 
               echo "Waiting for GitLab group ${GITLAB_GROUP}..."

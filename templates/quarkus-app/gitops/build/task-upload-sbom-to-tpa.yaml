@@ -70,7 +70,7 @@ spec:
         fi
 
         echo "Obtaining OIDC access token..."
-        TOKEN=$(curl -sk -X POST "$(params.ISSUER_URL)/protocol/openid-connect/token" \
+        TOKEN=$(curl -s -X POST "$(params.ISSUER_URL)/protocol/openid-connect/token" \
           -H "Content-Type: application/x-www-form-urlencoded" \
           -d "grant_type=client_credentials" \
           -d "client_id=${CLIENT_ID}" \
@@ -91,7 +91,7 @@ spec:
         echo "  URL: $(params.TPA_URL)/api/v2/sbom"
         echo "  Labels: ${LABELS}"
 
-        HTTP_CODE=$(curl -sk -X POST \
+        HTTP_CODE=$(curl -s -X POST \
           "$(params.TPA_URL)/api/v2/sbom?${LABELS}" \
           -H "Authorization: Bearer ${TOKEN}" \
           -H "Content-Type: application/json" \

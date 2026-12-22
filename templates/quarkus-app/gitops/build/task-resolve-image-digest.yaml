@@ -28,7 +28,7 @@ spec:
         REF="$(params.IMAGE):$(params.TAG)"
         ELAPSED=0
         while [ "$ELAPSED" -lt "$(params.TIMEOUT)" ]; do
-          DIGEST=$(oc image info --insecure=true "$REF" 2>/dev/null | awk '/^Digest:/{print $2}')
+          DIGEST=$(oc image info "$REF" 2>/dev/null | awk '/^Digest:/{print $2}')
           if [ -n "$DIGEST" ]; then
             echo "$REF -> $DIGEST"
             echo -n "$DIGEST" > $(results.IMAGE_DIGEST.path)

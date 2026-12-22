@@ -28,7 +28,7 @@ spec:
     - name: INSECURE_SKIP_TLS_VERIFY
       type: string
       description: Skip TLS verification for the Central endpoint
-      default: "true"
+      default: "false"
   results:
     - name: SCAN_OUTPUT
       description: Vulnerability summary in the format expected by the Developer Hub Tekton plugin
@@ -53,7 +53,7 @@ spec:
         #!/usr/bin/env bash
         set -euo pipefail
 
-        curl -sk -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
+        curl -s -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
           "https://${ROX_CENTRAL_ENDPOINT}/api/cli/download/roxctl-linux-amd64" \
           --output /tmp/roxctl
         chmod +x /tmp/roxctl

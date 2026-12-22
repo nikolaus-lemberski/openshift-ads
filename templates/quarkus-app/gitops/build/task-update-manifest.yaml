@@ -43,7 +43,7 @@ spec:
         [[ "$IMAGE_DIGEST" == sha256:* ]] || { echo "ERROR: IMAGE_DIGEST '$IMAGE_DIGEST' is not a sha256 digest" >&2; exit 1; }
         VERSION="${IMAGE_TAG:-$IMAGE_DIGEST}"
         VALUES="app/values/values-${ENVIRONMENT}.yaml"
-        export GIT_SSL_NO_VERIFY=true HOME=/tmp
+        export HOME=/tmp
         git config --global user.email "tekton@${{ values.name }}.local"
         git config --global user.name "Tekton Pipeline"
 

@@ -34,7 +34,7 @@ spec:
         - name: REVISION
           value: $(params.git-revision)
         - name: SSL_VERIFY
-          value: "false"
+          value: "true"
       workspaces:
         - name: output
           workspace: source
@@ -98,7 +98,7 @@ spec:
         - name: DOCKERFILE
           value: Containerfile
         - name: TLSVERIFY
-          value: "false"
+          value: "true"
         - name: STORAGE_DRIVER
           value: vfs
       workspaces:

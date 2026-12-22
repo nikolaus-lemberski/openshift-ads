@@ -44,7 +44,7 @@ spec:
             - -c
             - |
               set -euo pipefail
-              api() { curl -sk --fail --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" --header "Content-Type: application/json" "$@"; }
+              api() { curl -s --fail --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" --header "Content-Type: application/json" "$@"; }
               # ensure_hook <project> <url> <json-body>  -> prints hook id
               ensure_hook() {
                 local id
