@@ -35,7 +35,7 @@ No tickets, no manual steps, no credentials in Git.
 | Trusted software supply chain | OpenShift Pipelines with Tekton Chains, Advanced Cluster Security (scan + policy check), Trusted Artifact Signer (Sigstore: Fulcio, Rekor, TUF), Trusted Profile Analyzer (SBOMs), Conforma (Enterprise Contract), SonarQube |
 | Source and artifacts | GitLab, Quay |
 | Delivery | OpenShift GitOps (Argo CD; instance `rhdh-gitops` for the template apps) |
-| Secrets | Vault + External Secrets Operator |
+| Secrets | Vault + External Secrets Operator for Red Hat OpenShift |
 | Data services | CloudNativePG operator (certified partner operator, **not a Red Hat supported product**) |
 
 ## Set up (~30-45 min)
@@ -137,6 +137,16 @@ Parasol Insurance app):
 - **No internal registry images:** `openshift/cli` and `openshift/postgresql` are replaced with
   their `registry.redhat.io` equivalents, because the internal registry has no storage on many
   fresh clusters.
+- **Red Hat products and images wherever there is one:** all operators come from `redhat-operators`
+  (External Secrets: the Red Hat operator instead of the upstream Helm chart), jobs and pipeline
+  steps use `ose-cli`, `ose-tools` (git, curl, jq, python3), the OpenShift GitOps image (helm) or
+  UBI, GitLab's Redis is `rhel9/redis-7`, and Developer Hub uses its bundled Tekton and Argo CD
+  plugins. Exceptions, because Red Hat has no such product: GitLab and its Postgres
+  (`quay.io/redhat-gpte`), SonarQube, CloudNativePG with its Postgres images (`ghcr.io`), the
+  community Sonar/GitLab/Argo CD frontend plugins for Developer Hub (`ghcr.io/redhat-developer`,
+  as in Developer Hub's own defaults), and the Ansible setup jobs (`quay.io/agnosticd/ee-multicloud`).
+- **External Secrets** runs behind the operator's deny-all NetworkPolicies; `ExternalSecretsConfig`
+  opens egress to Vault (port 8200). ExternalSecrets use API `external-secrets.io/v1`.
 - **Newer operators than upstream** (OCP 4.22): Trusted Artifact Signer 1.5 needs
   the `v1` Securesign and no longer runs a `cli-server`, so the Quarkus
   pipeline uses `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (Conforma: `rhtas/ec-rhel9:0.9`, SBOMs:
