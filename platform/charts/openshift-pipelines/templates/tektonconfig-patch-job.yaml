@@ -79,8 +79,24 @@ spec:
               #
               # Enable transparency log upload to the in-cluster Rekor server
               # and deep inspection for per-task details in pipeline attestations.
-              oc patch tektonconfig config --type merge \
-                -p '{"spec":{"pipeline":{"coschedule":"pipelineruns"},"chain":{"transparency.enabled":"true","transparency.url":"http://rekor-server.{{ .Values.rhtas.namespace }}.svc","artifacts.pipelinerun.enable-deep-inspection":"true"}}}'
+              #
+              # Keyless signing: Chains signs images and attestations with a short-lived
+              # Fulcio certificate for its own ServiceAccount. The operator already mounts a
+              # projected token (audience "sigstore") at /var/run/sigstore/cosign/oidc-token;
+              # Fulcio accepts it via its "kubernetes" issuer (see securesignCR.yaml).
+              # Identity: https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller
+              oc patch tektonconfig config --type merge -p '{"spec":{
+                "pipeline":{"coschedule":"pipelineruns"},
+                "chain":{
+                  "transparency.enabled":"true",
+                  "transparency.url":"http://rekor-server.{{ .Values.rhtas.namespace }}.svc",
+                  "artifacts.pipelinerun.enable-deep-inspection":"true",
+                  "signers.x509.fulcio.enabled":true,
+                  "signers.x509.fulcio.address":"http://fulcio-server.{{ .Values.rhtas.namespace }}.svc",
+                  "signers.x509.fulcio.issuer":"https://kubernetes.default.svc",
+                  "signers.x509.fulcio.provider":"filesystem",
+                  "signers.x509.identity.token.file":"/var/run/sigstore/cosign/oidc-token",
+                  "signers.x509.tuf.mirror.url":"http://tuf.{{ .Values.rhtas.namespace }}.svc"}}}'
 
               echo "TektonConfig patched"
           resources:

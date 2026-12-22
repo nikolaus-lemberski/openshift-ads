@@ -25,13 +25,18 @@ spec:
       type: string
       description: Rekor transparency log URL
       default: "https://rekor-server-trusted-artifact-signer.${{ values.cluster_subdomain }}"
+    - name: SIGNER_IDENTITY
+      type: string
+      description: Certificate identity of Tekton Chains (keyless, its ServiceAccount token via Fulcio)
+      default: "https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller"
+    - name: SIGNER_OIDC_ISSUER
+      type: string
+      description: OIDC issuer of the signer identity
+      default: "https://kubernetes.default.svc"
   results:
     - name: CONFORMA_OUTPUT
       description: Conforma validation result summary
   volumes:
-    - name: cosign-public-key
-      secret:
-        secretName: cosign-public-key
     - name: ec-output
       emptyDir: {}
   steps:
@@ -39,9 +44,6 @@ spec:
       # Conforma CLI from Red Hat (instead of downloading it from GitHub on every run)
       image: registry.redhat.io/rhtas/ec-rhel9:0.9
       volumeMounts:
-        - name: cosign-public-key
-          mountPath: /etc/cosign
-          readOnly: true
         - name: ec-output
           mountPath: /tmp/ec-output
       script: |
@@ -76,7 +78,8 @@ spec:
         echo "Validating $(params.IMAGE)..."
         ec validate image \
           --image "$(params.IMAGE)" \
-          --public-key /etc/cosign/cosign.pub \
+          --certificate-identity "$(params.SIGNER_IDENTITY)" \
+          --certificate-oidc-issuer "$(params.SIGNER_OIDC_ISSUER)" \
           --policy /tmp/policy.yaml \
           --rekor-url "$(params.REKOR_URL)" \
           --output json=/tmp/ec-output/result.json \
