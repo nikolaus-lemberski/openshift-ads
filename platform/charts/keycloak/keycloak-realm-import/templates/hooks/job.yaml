@@ -7,6 +7,9 @@ metadata:
   annotations: 
     {{- if .Values.argocd.enabled }}
     {{- include "keycloak-realmimport.argocd-syncwave" . | nindent 4 }}
+    # A Sync hook, recreated on every sync: a plain Job can't be patched (spec.template is immutable).
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     {{- else }}
     "helm.sh/hook": pre-install  
     {{- end }}    
