@@ -37,4 +37,18 @@ metadata:
   name: cluster
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
-spec: {}
+spec:
+  controllerConfig:
+    # The operator isolates External Secrets with deny-all NetworkPolicies (only the API server
+    # and DNS are allowed): open the way to Vault.
+    networkPolicies:
+      - name: allow-egress-to-vault
+        componentName: ExternalSecretsCoreController
+        egress:
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: {{ .Values.vault.namespace }}
+            ports:
+              - protocol: TCP
+                port: 8200
