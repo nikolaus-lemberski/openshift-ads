@@ -58,18 +58,22 @@ bootstrap.sh ──► GitOps operator + Argo CD settings ──► Application 
    wave 4  template-publisher: CloudNativePG operator + job that publishes templates/ to GitLab
 ```
 
-**Cluster:** order [OpenShift Container Platform Cluster](https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-cluster.prod)
-from the Red Hat Demo Platform catalog. It comes with ODF, a trusted `*.apps` certificate and an
-SSO Keycloak, so all prerequisites below are met:
-
-| Field | Value |
-|---|---|
-| Cloud Provider | `cnv` |
-| OpenShift Version | `4.22` |
-| Cluster size | `multinode` |
-| Worker count | `3` |
-| Worker CPU | `16` |
-| Worker memory | `64Gi` |
+> [!NOTE]
+> **Cluster for Red Hat associates:** order [OpenShift Container Platform Cluster](https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-cluster.prod)
+> from the Red Hat Demo Platform catalog (Red Hat internal). It comes with ODF, a trusted `*.apps`
+> certificate and an SSO Keycloak, so all prerequisites below are met:
+>
+> | Field | Value |
+> |---|---|
+> | Cloud Provider | `cnv` |
+> | OpenShift Version | `4.22` |
+> | Cluster size | `multinode` |
+> | Worker count | `3` |
+> | Worker CPU | `16` |
+> | Worker memory | `64Gi` |
+>
+> **Everyone else:** set up an OpenShift 4.22 cluster (the tested version) with ODF (including the Multicloud Object
+> Gateway) and the same size (3 workers with 16 CPU / 64 GiB), and meet the prerequisites below.
 
 Why this size (measured with everything installed except Developer Hub):
 
