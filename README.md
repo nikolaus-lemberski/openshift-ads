@@ -124,6 +124,12 @@ empty to get a generated one; without a terminal (or with `ADMIN_PASSWORD=<passw
 ask. At the end it prints the URLs and the password. It's safe to re-run: the password of an
 existing installation is kept.
 
+Forgot the password? It's stored in Vault:
+
+```bash
+oc exec -n vault vault-0 -- vault kv get -field=value kv/secrets/common/password
+```
+
 The templates are already registered: the `template-publisher` job pushes `templates/` to GitLab
 `rhdh/golden-path-templates` (plus the System `parasol-insurance` from `platform/catalog/` to
 `rhdh/platform-catalog`), and RHDH discovers them within 5 min. Every new commit re-runs the job,
