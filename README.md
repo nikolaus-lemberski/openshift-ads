@@ -83,7 +83,8 @@ The biggest requesters are ACS (10.5 CPU / 20 GiB: Central DB alone 4 CPU / 8 Gi
 (16.5 GiB: server and importer 8 GiB each). Single pods must fit on one node, so workers with
 8 or 16 GiB don't work, and 2 × 32 GiB is too tight once Developer Hub, the OpenShift pods on the
 workers and demo workloads (Maven builds, Quarkus app in 3 environments, Postgres clusters) come
-on top. With ~215 pods, a single node would also be close to the 250 pods per
+on top. Quay's Clair (not in the measurement above) adds 4.5 CPU / 6 GiB requested; its initial
+vulnerability database load peaked at ~5 CPU / 11 GiB. With ~215 pods, a single node would also be close to the 250 pods per
 node limit.
 
 **Prerequisites** (the RHDP cluster above provides them, so they aren't part of `platform/`):
