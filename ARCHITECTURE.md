@@ -2,8 +2,8 @@
 
 The [README](README.md) explains how to install and demo the platform. This document explains how
 it works: the workflows from install to production, the pipelines step by step, the measures that
-secure the supply chain (signing, attestations, verification gates), and the components with their
-key configuration.
+secure the supply chain (signing, attestations, verification gates), the components with their
+key configuration, and how the platform charts differ from upstream.
 
 - [1. Overview](#1-overview)
 - [2. Workflows](#2-workflows)
@@ -11,6 +11,8 @@ key configuration.
 - [4. Securing the supply chain](#4-securing-the-supply-chain)
 - [5. Components and key configuration](#5-components-and-key-configuration)
 - [6. Secrets](#6-secrets)
+- [7. Maintaining the platform](#7-maintaining-the-platform)
+- [8. Design decisions](#8-design-decisions)
 
 ## 1. Overview
 
@@ -459,3 +461,83 @@ No credential is stored in Git. Setup jobs generate or derive credentials and wr
 There is **no signing key** anywhere: Chains and the SBOM attestation sign with short-lived Fulcio
 certificates bound to ServiceAccount identities, developers with certificates bound to their
 Keycloak login.
+
+## 7. Maintaining the platform
+
+The charts in `platform/` are forked from
+[`ocp-app-platform-demo-helm`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-helm) tag
+`v1.4.5` and [`…-developer-hub-config`](https://github.com/redhat-ads-tech/ocp-app-platform-demo-developer-hub-config)
+(`3c0f874`), so upstream fixes can be carried over, and trimmed down to what the two golden paths
+need (no Dev Spaces, Jira, Lightspeed/MCP, orchestrator, Serverless, AMQ Streams, Service Mesh or
+Parasol Insurance app). Changes compared to upstream:
+
+- **Root values:** only repo URL, revision, apps domain, API URL and one password; everything else
+  is derived in `app-of-apps/templates/_helpers.tpl` ([2.1](#21-platform-installation)).
+- **No internal registry images:** `openshift/cli` and `openshift/postgresql` are replaced with
+  their `registry.redhat.io` equivalents, because the internal registry has no storage on many
+  fresh clusters.
+- **Red Hat products and images wherever there is one:** all operators come from `redhat-operators`
+  (External Secrets: the Red Hat operator instead of the upstream Helm chart), jobs and pipeline
+  steps use `ose-cli`, `ose-tools`, the OpenShift GitOps image (helm) or UBI, GitLab's Redis is
+  `rhel9/redis-7`, and Developer Hub uses its bundled Tekton and Argo CD plugins. Exceptions,
+  because Red Hat has no such product: GitLab and its Postgres (`quay.io/redhat-gpte`), SonarQube,
+  CloudNativePG with its Postgres images (`ghcr.io`), the community Sonar/GitLab/Argo CD frontend
+  plugins (`ghcr.io/redhat-developer`, as in Developer Hub's own defaults), and the Ansible setup
+  jobs (`quay.io/agnosticd/ee-multicloud`).
+- **External Secrets** runs behind the operator's deny-all NetworkPolicies; `ExternalSecretsConfig`
+  opens egress to Vault (port 8200). ExternalSecrets use API `external-secrets.io/v1`.
+- **Newer operators than upstream** (OCP 4.22):
+  - Trusted Artifact Signer 1.5 needs the `v1` Securesign and no longer runs a `cli-server`, so the
+    pipeline tasks use the `rhtas/cosign-rhel9`, `rhtas/ec-rhel9` and `syft` images
+    ([5](#images-used-by-the-pipeline-tasks)).
+  - ACS 5.0 serves only `roxctl-linux-<arch>`; the ACS tasks pick it with `uname -m`. It also
+    refuses to deploy a SecuredCluster while OLM lets namespace admins create one
+    ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
+    `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
+    it (so `edit` no longer covers operator CRDs: the Quay setup jobs get their own Roles for
+    `QuayRegistry` and NooBaa); otherwise the ACS chart applies the admission policy
+    `rhacs-require-cluster-privileges` (KCS 7151037) and sets `IGNORE_UNSAFE_RBAC=true`.
+  - OpenShift GitOps 1.23 ships Helm 4, which rejects the TPA chart's external schema `$ref`, so
+    the TPA Application sets `helm.skipSchemaValidation`.
+  - Tekton Chains in OpenShift Pipelines 1.25 only reads registry credentials from a
+    ServiceAccount's `secrets`, not its `imagePullSecrets`, hence `link-quay-push-secret`
+    ([4.2](#42-keyless-signing-with-tekton-chains)); otherwise attestation uploads fail with
+    `UNAUTHORIZED` and Conforma times out.
+
+**Cluster sizing** (measured with everything installed except Developer Hub):
+
+| | CPU | Memory |
+|---|---|---|
+| Platform, requested | 16.4 | 48.6 GiB |
+| Platform, actually used (idle) | 4.2 | 25.5 GiB |
+| OpenShift + RHDP add-ons (ODF client, SSO Keycloak, cert-manager), requested | 13.0 | 42.5 GiB |
+
+The biggest requesters are ACS (10.5 CPU / 20 GiB; Central DB alone 4 CPU / 8 GiB) and TPA
+(16.5 GiB; server and importer 8 GiB each). Quay's Clair adds 4.5 CPU / 6 GiB requested (initial
+vulnerability database load peaked at ~5 CPU / 11 GiB). Workers with 8 or 16 GiB don't fit single
+pods, 2 × 32 GiB is too tight with Developer Hub and demo workloads, and with ~215 pods a single
+node would be close to the 250 pods per node limit.
+
+**Upgrading a cluster that ran the old keyed signing setup:** keyless Chains does not remove the
+old key. Delete the Secret `signing-secrets` in `openshift-pipelines` and the TektonInstallerSet
+`chain-secret-*` that owns it (the operator recreates both, the Secret empty), then delete
+`kv/secrets/rhtas/cosign-private-key` and `cosign-public-key` in Vault.
+
+## 8. Design decisions
+
+- **Golden paths, owned by the platform team.** Both templates live in one Git repo the platform
+  team versions; RHDH discovers them from GitLab. Developers get guardrails (sizes, versions,
+  pipelines, environments) instead of tickets.
+- **GitOps for everything.** The platform, every database and every app are Argo CD Applications
+  synced from Git with self-heal. Promotions are Git commits.
+- **CloudNativePG:** one simple `Cluster` resource, generates a Secret with `uri`/`jdbc-uri`, no
+  license, built-in Argo CD health check. A certified partner operator, **not a Red Hat supported
+  product**: say so in customer demos.
+- **Single-instance databases, own namespace `<name>-db`, no approval.** The demo is about the
+  portal, not HA.
+- **One public GitLab repo per database**, synced by `rhdh-gitops` (bootstrap app → child app).
+  Public because `rhdh-gitops` has no GitLab credentials.
+- **Quarkus pipelines live in the dev namespace**, so exactly three namespaces exist per app.
+  Promotions are commits to the GitOps repo (no merge request): the tag or release is the approval.
+- **No Pipelines as Code.** The pipelines live in the platform-owned GitOps repo and a GitLab
+  webhook starts them; pipeline definitions in the source repo would hand them to the app team.
