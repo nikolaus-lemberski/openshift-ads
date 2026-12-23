@@ -11,6 +11,9 @@ gitlab:
 keycloak:
   host: ""         # replaces {{ keycloak_host }}
 
+rhdh:
+  host: ""         # replaces {{ rhdh_host }}
+
 cluster:
   subdomain: ""
 

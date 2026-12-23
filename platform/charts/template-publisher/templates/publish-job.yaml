@@ -32,6 +32,8 @@ spec:
               value: {{ .Values.cluster.subdomain | quote }}
             - name: KEYCLOAK_HOST
               value: {{ .Values.keycloak.host | quote }}
+            - name: RHDH_HOST
+              value: {{ .Values.rhdh.host | quote }}
             - name: RHDH_GITOPS_NAMESPACE
               value: {{ .Values.rhdhGitops.namespace | quote }}
             - name: PUBLISH
@@ -89,6 +91,7 @@ spec:
                   -e "s/\{\{ *gitlab_host *\}\}/${GITLAB_HOST}/g" \
                   -e "s/\{\{ *cluster_subdomain *\}\}/${APPS_DOMAIN}/g" \
                   -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST}/g" \
+                  -e "s/\{\{ *rhdh_host *\}\}/${RHDH_HOST}/g" \
                   -e "s/\{\{ *rhdh_gitops_namespace *\}\}/${RHDH_GITOPS_NAMESPACE}/g"
                 cd "$WORK"
                 git add -A

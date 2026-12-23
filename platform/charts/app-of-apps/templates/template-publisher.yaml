@@ -22,6 +22,8 @@ spec:
           host: {{ include "app-of-apps.gitlabHost" . }}
         keycloak:
           host: {{ include "app-of-apps.keycloakHost" . }}
+        rhdh:
+          host: {{ include "app-of-apps.backstageHost" . }}
         cluster:
           subdomain: {{ include "app-of-apps.subdomain" . }}
         rhdhGitops:

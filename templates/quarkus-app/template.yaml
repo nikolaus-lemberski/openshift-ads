@@ -100,6 +100,7 @@ spec:
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
           keycloak_host: {{ keycloak_host }}
+          rhdh_host: {{ rhdh_host }}
           verifyCommits: ${{ parameters.verifyCommits }}
 
     - id: fetch-gitops
