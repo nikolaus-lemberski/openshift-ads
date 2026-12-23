@@ -83,8 +83,7 @@ The biggest requesters are ACS (10.5 CPU / 20 GiB: Central DB alone 4 CPU / 8 Gi
 (16.5 GiB: server and importer 8 GiB each). Single pods must fit on one node, so workers with
 8 or 16 GiB don't work, and 2 × 32 GiB is too tight once Developer Hub, the OpenShift pods on the
 workers and demo workloads (Maven builds, Quarkus app in 3 environments, Postgres clusters) come
-on top. Quay's Clair scanner is disabled: ACS does the scanning, and Clair's initial database load
-alone takes 6 CPU / 28 GiB. With ~215 pods, a single node would also be close to the 250 pods per
+on top. With ~215 pods, a single node would also be close to the 250 pods per
 node limit.
 
 **Prerequisites** (the RHDP cluster above provides them, so they aren't part of `platform/`):
@@ -161,7 +160,7 @@ Parasol Insurance app):
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
   it (so `edit` no longer covers operator CRDs: the Quay setup jobs get their own Roles for
   `QuayRegistry` and NooBaa); otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
-  (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
+  (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`.
   OpenShift GitOps 1.23 ships Helm 4, which rejects the TPA chart's external schema `$ref`, so
   the TPA Application sets `helm.skipSchemaValidation`.
   Tekton Chains in OpenShift Pipelines 1.25 only reads registry credentials from a ServiceAccount's

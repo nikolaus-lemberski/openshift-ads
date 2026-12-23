@@ -150,6 +150,9 @@ data:
             - 'vault kv put kv/secrets/quay/auth value={{ "{{" }} quay_auth | b64encode {{ "}}" }}'
             - "vault kv put kv/secrets/quay/username value={{ .Values.quay.adminUser }}"
             - "vault kv put kv/secrets/quay/password value={{ .Values.quay.adminUserPassword }}"
+{{- if .Values.quay.configureAdmin }}
+            - 'vault kv put kv/secrets/quay/token value={{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+{{- end }}
 
 {{- range $item := .Values.quay.organizations }}
         - name: Create organization {{ $item }}

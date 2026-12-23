@@ -16,10 +16,10 @@ quay:
           requests:
             cpu: 125m
             memory: 1Gi
-    # Clair is off: the templates scan with ACS, and Clair's initial vulnerability
-    # DB load alone takes ~6 CPU / 28 GiB.
+    # Clair scans pushed images; the RHDH Quay plugin shows its results (the
+    # pipelines gate on ACS).
     clairpostgres:
-      managed: false
+      managed: true
     objectstorage:
       managed: true
     redis:
@@ -29,7 +29,7 @@ quay:
     route:
       managed: true
     clair:
-      managed: false
+      managed: true
     horizontalpodautoscaler:
       managed: false
     mirror:

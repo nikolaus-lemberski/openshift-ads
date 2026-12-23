@@ -28,6 +28,7 @@ spec:
         - name: oauth-client
         - name: backend-secret
         - name: sonarqube-secret
+        - name: quay-token
     extraFiles:
       mountPath: /opt/app-root/src
     route:

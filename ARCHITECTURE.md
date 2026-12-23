@@ -417,7 +417,7 @@ What a production setup would do differently; worth saying in customer conversat
 | **Trusted Profile Analyzer** | SBOM repository and analysis | `trusted-profile-analyzer` | Chart 1.2.6 (Helm schema validation skipped for Helm 4); Postgres + NooBaa bucket; OIDC via Keycloak, pipeline uploads with client `tpa-cli` (client credentials) |
 | **Conforma** | Policy verification before promotion | (pipeline task) | CLI image `rhtas/ec-rhel9:0.9`; pinned release policy, `@minimal` ([4.5](#45-verification-gate-conforma)) |
 | **SonarQube** (community) | Static analysis, quality gate | `sonarqube` | Own Postgres; admin password from Vault; gate `Parasol` as default ([4.7](#47-scanning-and-policy-acs-and-sonarqube)); token in Vault for RHDH |
-| **Quay** | Image registry for images, signatures, attestations | `quay-registry` | Operator-managed; NooBaa object storage; Clair disabled (ACS scans); org `parasol`, push-to-create public repos (`CREATE_PRIVATE_REPO_ON_PUSH: false`); robot auth in Vault `quay/auth` |
+| **Quay** | Image registry for images, signatures, attestations | `quay-registry` | Operator-managed; NooBaa object storage; Clair scans for the RHDH Image Registry tab (pipelines gate on ACS); org `parasol`, push-to-create public repos (`CREATE_PRIVATE_REPO_ON_PUSH: false`); robot auth in Vault `quay/auth` |
 | **Vault** | Secret store | `vault` | Single instance, KV v2 at `kv/`, Kubernetes auth role `rhdh-role` (read/list), auto-unseal CronJob; seeded by the setup jobs ([6](#6-secrets)) |
 | **External Secrets Operator** (Red Hat) | Vault → Kubernetes Secrets | `external-secrets-operator`, `external-secrets` | ClusterSecretStore `vault-secret-store` (Kubernetes auth, `kv` v2); API `external-secrets.io/v1`; operator NetworkPolicies opened for egress to Vault :8200 |
 | **CloudNativePG** (partner, not Red Hat supported) | PostgreSQL for golden path 1 | `openshift-operators` | Installed by `template-publisher`; one `Cluster` per database, `restricted-v2` SCC |
@@ -448,6 +448,7 @@ No credential is stored in Git. Setup jobs generate or derive credentials and wr
 | `gitlab/token` | GitLab init job (root PAT) | Pipelines (clone, GitOps commits, webhooks), RHDH |
 | `gitlab/root-password`, `common/password` | Vault setup | Admin logins |
 | `quay/auth`, `quay/username`, `quay/password` | Quay config job | `quay-push-secret` (buildah, cosign, Chains), RHDH |
+| `quay/token` | Quay config job (superuser OAuth token) | RHDH Quay plugin (proxy `/quay/api`, `GET` only; scan results need a token even for public repos) |
 | `acs/api-token` | ACS API token job | `acs-api-token` (roxctl) |
 | `sonarqube/admin-password`, `sonarqube/token` | Vault setup, SonarQube token job | `sonar-scan`, RHDH SonarQube plugin |
 | `tpa/cli-client-secret` | Vault setup | `upload-sbom-to-tpa` |

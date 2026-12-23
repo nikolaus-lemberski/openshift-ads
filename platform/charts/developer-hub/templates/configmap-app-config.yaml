@@ -108,6 +108,10 @@ data:
           target: https://quay.{{ .Values.cluster.subdomain }}
           headers:
             X-Requested-With: XMLHttpRequest
+            # Scan results need a token even for public repos
+            Authorization: Bearer ${QUAY_TOKEN}
+          # The token is the Quay superuser's: read-only through the proxy
+          allowedMethods: ['GET']
           changeOrigin: true
           secure: true
 
