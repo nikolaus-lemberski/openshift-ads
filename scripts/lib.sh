@@ -71,10 +71,11 @@ render_placeholders() {   # render_placeholders <dir>  - replaces {{ gitlab_host
       -e "s/\{\{ *gitlab_host *\}\}/${GITLAB_HOST}/g" \
       -e "s/\{\{ *cluster_subdomain *\}\}/${APPS_DOMAIN}/g" \
       -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST:-sso.${APPS_DOMAIN}}/g" \
+      -e "s/\{\{ *rhdh_host *\}\}/${RHDH_HOST}/g" \
       -e "s/\{\{ *rhdh_gitops_namespace *\}\}/${RHDH_GITOPS_NAMESPACE}/g" \
       "$f" && rm -f "$f.bak"
   done
-  if grep -rEn '\{\{ *(gitlab_host|cluster_subdomain|rhdh_gitops_namespace|keycloak_host) *\}\}' "$dir"; then
+  if grep -rEn '\{\{ *(gitlab_host|cluster_subdomain|rhdh_gitops_namespace|keycloak_host|rhdh_host) *\}\}' "$dir"; then
     echo "ERROR: unreplaced placeholders left" >&2; return 1
   fi
 }

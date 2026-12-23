@@ -444,7 +444,7 @@ VERIFY_COMMITS=true ./scripts/test-app.sh claims-api  # with "Verify commit sign
 - **Don't reuse a name you just deleted.** Deleting a database removes its data, but the namespace
   stays `Terminating` for 15+ min (OLM and the Pipelines operator keep copying objects into it).
 - **Maintaining the templates:** cluster-specific values use the `{{ gitlab_host }}`,
-  `{{ rhdh_gitops_namespace }}`, `{{ cluster_subdomain }}` and `{{ keycloak_host }}` placeholders **only in `template.yaml`**
+  `{{ rhdh_gitops_namespace }}`, `{{ cluster_subdomain }}`, `{{ keycloak_host }}` and `{{ rhdh_host }}` placeholders **only in `template.yaml`**
   and are passed into the skeleton as `values.*`. The publishing job replaces them when it pushes
   to GitLab. `publish-template.sh` does the same from your working copy, without a commit, and fails
   if any are left unreplaced; the next job run overwrites it again. `publish:gitlab` in RHDH 1.9

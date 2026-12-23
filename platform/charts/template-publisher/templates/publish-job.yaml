@@ -1,5 +1,6 @@
 # Replaces scripts/publish-template.sh: copies directories of this repo into GitLab projects,
-# replacing the {{ "{{" }} gitlab_host {{ "}}" }}, {{ "{{" }} cluster_subdomain {{ "}}" }} and
+# replacing the {{ "{{" }} gitlab_host {{ "}}" }}, {{ "{{" }} cluster_subdomain {{ "}}" }},
+# {{ "{{" }} keycloak_host {{ "}}" }}, {{ "{{" }} rhdh_host {{ "}}" }} and
 # {{ "{{" }} rhdh_gitops_namespace {{ "}}" }} placeholders. RHDH's GitLab catalog provider
 # discovers the catalog-info.yaml of each project within 5 minutes.
 apiVersion: batch/v1

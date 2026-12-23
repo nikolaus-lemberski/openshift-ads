@@ -72,7 +72,7 @@ derived from them (`platform/charts/app-of-apps/templates/_helpers.tpl`: per-ser
 
 ```
 git push (this repo) ──► Argo CD ──► template-publisher Job (new revision = new Job)
-   └─ replaces {{ gitlab_host }}, {{ cluster_subdomain }}, {{ keycloak_host }}, {{ rhdh_gitops_namespace }}
+   └─ replaces {{ gitlab_host }}, {{ cluster_subdomain }}, {{ keycloak_host }}, {{ rhdh_host }}, {{ rhdh_gitops_namespace }}
    └─ pushes templates/ to GitLab rhdh/golden-path-templates, platform/catalog/ to rhdh/platform-catalog
 RHDH GitLab catalog provider (every 5 min) ──► templates appear on the Create page
 ```
