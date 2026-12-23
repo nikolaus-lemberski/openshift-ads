@@ -10,7 +10,7 @@ production.
 | Namespaces | `<name>-dev` (app + pipelines), `<name>-preprod`, `<name>-prod` |
 | Pipelines | `push` (same as "Onboarding features on Parasol Insurance application"), `tag-promote` + `validate`, `release-promote` |
 | Image | `quay.<apps-domain>/parasol/<name>` (`latest` from main, one tag per Git tag, signed SBOM attestation); environments run it by digest |
-| Catalog | Component `<name>` with Argo CD, Kubernetes/Topology, CI, Image Registry, SonarQube, GitLab and Docs tabs |
+| Catalog | Component `<name>` with Argo CD, Kubernetes/Topology, CI, Image Registry, SonarQube, GitLab, API and Docs tabs; API `<name>-api` (OpenAPI read from the dev app's `/q/openapi`) |
 
 | Git event | Result |
 |---|---|

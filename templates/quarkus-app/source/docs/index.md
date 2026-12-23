@@ -24,6 +24,10 @@ Images: `${{ values.image_host }}/${{ values.image_organization }}/${{ values.na
 SBOM as a signed attestation. All environments run the image by digest: dev the image the push
 pipeline scanned, preprod and prod the signed image that passed Conforma.
 
+API: Quarkus generates the OpenAPI document from the code (`/q/openapi`, Swagger UI at
+`/q/swagger-ui`). The catalog API `${{ values.name }}-api` (API tab) reads it from the dev
+environment, so it shows what is deployed there.
+
 Base images float on the minor tag (`ubi9/openjdk-21:1.24` for the build,
 `ubi9/openjdk-21-runtime:1.24` in the `Containerfile`), so every build picks up Red Hat's CVE
 fixes without a template change. Two builds of the same commit can therefore differ and show

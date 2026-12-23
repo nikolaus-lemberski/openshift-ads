@@ -39,6 +39,11 @@ data:
             options:
               token: ${BACKEND_SECRET}
               subject: api-clients
+      # API entities of the template apps read their OpenAPI definition from the running app
+      reading:
+        allow:
+          - host: '*.{{ .Values.cluster.subdomain }}'
+            paths: ['/q/openapi']
       csp:
         upgrade-insecure-requests: false
         img-src:

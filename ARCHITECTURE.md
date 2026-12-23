@@ -96,7 +96,7 @@ No pipeline: the database is declarative. Day-2 changes are commits to `database
 
 | Step | Action | Result |
 |---|---|---|
-| `fetch-source` | `fetch:template` from `source/` | Quarkus app, `Containerfile`, `catalog-info.yaml`, TechDocs |
+| `fetch-source` | `fetch:template` from `source/` | Quarkus app, `Containerfile`, `catalog-info.yaml` (Component and API `<name>-api`, definition from the dev app's `/q/openapi`), TechDocs |
 | `fetch-gitops` | `fetch:template` from `gitops/` | `argocd/` (4 Applications), `build/` (pipelines, tasks, triggers, secrets), `app/` (Helm chart + values per environment) |
 | `publish-source`, `publish-gitops` | `publish:gitlab` | `<group>/<name>` and `<group>/<name>-gitops` |
 | `argocd` | `argocd:create-resources` | `<name>-bootstrap` in `rhdh-gitops`, which creates `<name>-build`, `-dev`, `-preprod`, `-prod` |
