@@ -156,7 +156,8 @@ Parasol Insurance app):
   `roxctl-linux`, only `roxctl-linux-<arch>`; the ACS tasks pick it with `uname -m`. ACS 5.0 also refuses to deploy a SecuredCluster while OLM lets namespace
   admins create one ([RHSB-2026-022](https://access.redhat.com/security/vulnerabilities/RHSB-2026-022)).
   `bootstrap.sh` disables OLM role aggregation (`OLMConfig`) where the OpenShift release supports
-  it; otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
+  it (so `edit` no longer covers operator CRDs: the Quay setup jobs get their own Roles for
+  `QuayRegistry` and NooBaa); otherwise the ACS chart applies Red Hat's admission policy `rhacs-require-cluster-privileges`
   (KCS 7151037) and sets the operator's `IGNORE_UNSAFE_RBAC=true`. Quay's Clair is disabled.
   OpenShift GitOps 1.23 ships Helm 4, which rejects the TPA chart's external schema `$ref`, so
   the TPA Application sets `helm.skipSchemaValidation`.
