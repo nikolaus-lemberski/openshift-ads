@@ -345,7 +345,7 @@ The catalog Component `<name>` has these tabs: Argo CD
 `backstage.io/kubernetes-id` label), CI (Tekton runs incl. ACS/Conforma/SBOM results), Image
 Registry (Quay), SonarQube, GitLab, Docs, API (the API entity `<name>-api`, whose OpenAPI definition RHDH reads from
 the dev app's `/q/openapi`, so it matches the deployed code; until the first dev deployment the entity
-shows a processing error), plus links to the GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
+shows a processing error), plus links to the source repo (listed first: tags and releases go there), the GitOps repo and the three app URLs (`https://<name>-<env>.<apps-domain>`).
 
 ### Demo script
 

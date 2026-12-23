@@ -22,8 +22,12 @@ metadata:
     - java
     - rest
   links:
+    # Source first: tags and releases (promotion) go here, not to the GitOps repo
+    - url: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}
+      title: Source repository (tags and releases promote)
+      icon: github
     - url: https://${{ values.gitlab_host }}/${{ values.gitlabGroup }}/${{ values.name }}-gitops
-      title: GitOps repository
+      title: GitOps repository (deployment manifests, written by the pipelines)
       icon: github
     - url: https://${{ values.name }}-dev.${{ values.cluster_subdomain }}
       title: App (dev)
