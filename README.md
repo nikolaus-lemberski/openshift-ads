@@ -356,10 +356,11 @@ shows a processing error), plus links to the GitOps repo and the three app URLs 
 3. Dev is up: the push pipeline ends with a GitOps commit "Deploy latest to dev" that pins the new
    image digest. Open **App (dev)** from the links (environment `dev`, version `latest`).
    **Image Registry** tab shows `latest` with its signature and attestations (`sha256-….sig` / `.att`; the `.att` holds the Chains provenance and the signed SBOM).
-4. Promote to preprod: in GitLab **Code → Tags → New tag** `v1.0.0` (or `git tag` + push).
+4. Promote to preprod: in the **source** repo `<group>/<name>` (not `<name>-gitops`: only the
+   source repo has the webhook), GitLab **Code → Tags → New tag** `v1.0.0` (or `git tag` + push).
    CI shows `tag-promote`, then `validate`. The GitOps repo gets a commit "Deploy v1.0.0 to
    preprod" and **App (preprod)** shows `v1.0.0` (~8 min in total).
-5. Promote to prod: **Deploy → Releases → New release** for tag `v1.0.0`. `release-promote` (~2 min)
+5. Promote to prod: in the same source repo, **Deploy → Releases → New release** for tag `v1.0.0`. `release-promote` (~2 min)
    → **App (prod)** shows `v1.0.0`.
 
 ### Optional: commit signing (gitsign)
