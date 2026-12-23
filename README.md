@@ -14,6 +14,9 @@ Developers get two golden paths in RHDH:
 
 No tickets, no manual steps, no credentials in Git.
 
+How it works (workflows, pipelines step by step, signing and verification, components and their
+key configuration): [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ```
                  ┌──────────────── Red Hat Developer Hub ────────────────┐
  Developer ────► │ Software templates · Catalog · TechDocs · Plugin tabs │
@@ -33,7 +36,7 @@ No tickets, no manual steps, no credentials in Git.
 
 | Area | Components |
 |---|---|
-| Developer portal | Red Hat Developer Hub, Keycloak (login for RHDH, GitLab and OpenShift) |
+| Developer portal | Red Hat Developer Hub, Keycloak (login for RHDH, OpenShift, TPA and gitsign; GitLab has local users with the same password) |
 | Trusted software supply chain | OpenShift Pipelines with Tekton Chains, Advanced Cluster Security (scan + policy check), Trusted Artifact Signer (Sigstore: Fulcio, Rekor, TUF), Trusted Profile Analyzer (SBOMs), Conforma (Enterprise Contract), SonarQube |
 | Source and artifacts | GitLab, Quay |
 | Delivery | OpenShift GitOps (Argo CD; instance `rhdh-gitops` for the template apps) |
