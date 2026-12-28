@@ -512,7 +512,7 @@ Parasol Insurance app). Changes compared to upstream:
 | Platform, requested | 16.4 | 48.6 GiB |
 | Platform, actually used (idle) | 4.2 | 25.5 GiB |
 | OpenShift + RHDP add-ons (ODF client, SSO Keycloak, cert-manager), requested | 13.0 | 42.5 GiB |
-| Standalone Multicloud Object Gateway (only without ODF, `odf.install`), requested | 2.2 | 6.9 GiB |
+| Standalone Multicloud Object Gateway (only without ODF, `odf.install`), requested | 1.6 | 5.5 GiB |
 | Standalone Multicloud Object Gateway, actually used (idle) | 0.3 | 1.5 GiB |
 
 Without ODF, the standalone Multicloud Object Gateway runs with lowered requests (chart `odf`: one
