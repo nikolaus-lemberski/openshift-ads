@@ -181,4 +181,7 @@ When all apps are Synced/Healthy:
   GitLab         https://gitlab-gitlab.$APPS_DOMAIN   (root)
   Users          dev1, dev2 (developers), pe1, pe2 (platform engineers)
   Password       $PASSWORD   (all users and admins; also in the root Application)
+
+On a fresh cluster, ACS scans images only ~45 minutes after this script (its scanner loads the
+vulnerability database first): builds started earlier fail the ACS tasks and need a re-run.
 INFO
