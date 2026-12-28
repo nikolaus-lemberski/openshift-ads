@@ -35,8 +35,8 @@ spec:
       g, system:cluster-admins, role:admin
       g, cluster-admins, role:admin
     scopes: '[groups]'
-  # Health checks for OLM Subscriptions, CatalogSources, QuayRegistry and StorageCluster, so sync waves wait
-  # until operators, Quay and NooBaa are really ready.
+  # Health checks for OLM Subscriptions, CatalogSources, QuayRegistry, StorageCluster and
+  # BackingStore, so sync waves wait until operators, Quay and NooBaa are really ready.
   extraConfig:
     resource.customizations: |
       operators.coreos.com/Subscription:
@@ -115,6 +115,19 @@ spec:
             if obj.status.phase == "Ready" then
               hs.status = "Healthy"
             elseif obj.status.phase == "Error" then
+              hs.status = "Degraded"
+            end
+            hs.message = "Phase: " .. obj.status.phase
+          end
+          return hs
+
+      noobaa.io/BackingStore:
+        health.lua: |
+          local hs = { status = "Progressing", message = "Waiting for the BackingStore" }
+          if obj.status ~= nil and obj.status.phase ~= nil then
+            if obj.status.phase == "Ready" then
+              hs.status = "Healthy"
+            elseif obj.status.phase == "Rejected" then
               hs.status = "Degraded"
             end
             hs.message = "Phase: " .. obj.status.phase

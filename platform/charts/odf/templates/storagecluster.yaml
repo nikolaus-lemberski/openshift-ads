@@ -1,8 +1,7 @@
 # Standalone Multicloud Object Gateway: NooBaa only, no Ceph. Its database and the default
-# BackingStore (pv-pool) use the cluster's default StorageClass. It provides what Quay and TPA
-# expect from ODF: NooBaa "noobaa", StorageClass openshift-storage.noobaa.io (ObjectBucketClaims)
-# and the S3 route s3-openshift-storage.<apps domain>. Quay's noobaa-status job then sizes the
-# BackingStore (quay-registry/templates/cm-noobaa-status.yaml).
+# BackingStore (pv-pool, default-backingstore.yaml) use the cluster's default StorageClass. It
+# provides what Quay and TPA expect from ODF: NooBaa "noobaa", StorageClass
+# openshift-storage.noobaa.io (ObjectBucketClaims) and the S3 route s3-openshift-storage.<apps domain>.
 apiVersion: ocs.openshift.io/v1
 kind: StorageCluster
 metadata:

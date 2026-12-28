@@ -1,0 +1,93 @@
+# Default BackingStore: always a pv-pool on the default StorageClass. Left alone, NooBaa picks one
+# from the platform, e.g. an AWS S3 bucket on AWS. That needs Cloud Credential Operator
+# credentials, which sandboxes without kube-system/aws-creds lack, and NooBaa then waits forever.
+# So the NooBaa CR (created and owned by ocs-operator) gets manualDefaultBackingStore: true, and
+# we provide the BackingStore under NooBaa's default name: its default BucketClass (used by the
+# StorageClass openshift-storage.noobaa.io) and Quay's noobaa-status job expect that name.
+# Size and resources as Quay's job sets them (quay-registry/templates/cm-noobaa-status.yaml).
+#
+# The patch runs as a Job in wave 0, next to the StorageCluster: the StorageCluster only gets
+# Ready once NooBaa is, and that needs the patch.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: noobaa-default-backingstore
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+# NooBaa CRDs aren't in the built-in roles: bootstrap.sh disables OLM role aggregation
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: noobaa-default-backingstore
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+rules:
+  - apiGroups: ["noobaa.io"]
+    resources: ["noobaas"]
+    verbs: ["get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: noobaa-default-backingstore
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: noobaa-default-backingstore
+subjects:
+  - kind: ServiceAccount
+    name: noobaa-default-backingstore
+    namespace: {{ .Values.operator.namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: noobaa-manual-default-backingstore
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      serviceAccountName: noobaa-default-backingstore
+      restartPolicy: OnFailure
+      containers:
+        - name: patch
+          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              echo "Waiting for the NooBaa CR (created by ocs-operator)..."
+              until oc get noobaa noobaa -n {{ .Values.operator.namespace }} >/dev/null 2>&1; do sleep 10; done
+              oc patch noobaa noobaa -n {{ .Values.operator.namespace }} --type merge \
+                -p '{"spec":{"manualDefaultBackingStore":true}}'
+---
+apiVersion: noobaa.io/v1alpha1
+kind: BackingStore
+metadata:
+  name: noobaa-default-backing-store
+  namespace: {{ .Values.operator.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  type: pv-pool
+  pvPool:
+    numVolumes: 1
+    resources:
+      requests:
+        storage: 50Gi
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: "1"
+        memory: 4Gi
