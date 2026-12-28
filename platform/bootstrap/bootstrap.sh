@@ -9,7 +9,9 @@
 # a Git server (public, or private with a deploy key). Quay and TPA need the ODF Multicloud Object
 # Gateway: without ODF, Argo CD installs the ODF operator with a standalone one (charts/odf).
 #
-# Usage: REPO_URL=https://github.com/<you>/<repo>.git [REVISION=main] platform/bootstrap/bootstrap.sh
+# Usage: [REPO_URL=https://github.com/<you>/<repo>.git] [REVISION=main] platform/bootstrap/bootstrap.sh
+#        Without REPO_URL the script asks for it (Enter = this repository on GitHub,
+#        https://github.com/nikolaus-lemberski/openshift-ads.git; non-interactive: that default).
 #        Private repo: add a read-only deploy key and pass
 #        REPO_URL=git@github.com:<you>/<repo>.git REPO_SSH_KEY=<private key file>
 #        Password of all demo users and admins: the script asks for one (e.g. the cluster admin's
@@ -67,9 +69,15 @@ if [[ -z "$PASSWORD" ]]; then
   echo "   password: generated"
 fi
 
+# Git repository Argo CD installs from: REPO_URL, otherwise the script asks (Enter = default).
+DEFAULT_REPO_URL="https://github.com/nikolaus-lemberski/openshift-ads.git"
 REPO_URL="${REPO_URL:-}"
+if [[ -z "$REPO_URL" && -t 0 ]]; then
+  echo "   Git URL of this repository (https, readable without credentials)."
+  read -rp "   Repository [$DEFAULT_REPO_URL]: " REPO_URL
+fi
+REPO_URL="${REPO_URL:-$DEFAULT_REPO_URL}"
 REVISION="${REVISION:-main}"
-[[ -n "$REPO_URL" ]] || die "set REPO_URL to the Git URL of this repository (https, readable without credentials)"
 REPO_SSH_KEY="${REPO_SSH_KEY:-}"
 if [[ -n "$REPO_SSH_KEY" ]]; then   # private repo: read-only deploy key, REPO_URL in SSH form
   [[ -r "$REPO_SSH_KEY" ]] || die "REPO_SSH_KEY $REPO_SSH_KEY not readable"

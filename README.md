@@ -60,10 +60,13 @@ workloads are added.
 ```bash
 git push origin main                                  # Argo CD installs what's in Git, not your working copy
 oc login ...                                          # as cluster-admin
-REPO_URL=https://github.com/<you>/openshift-ads.git platform/bootstrap/bootstrap.sh
+platform/bootstrap/bootstrap.sh                       # asks for the repo URL and a password
 oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synced/Healthy
 ```
 
+- **Repository:** the script asks for the Git URL Argo CD installs from; Enter takes this repo,
+  `https://github.com/nikolaus-lemberski/openshift-ads.git`. Using a fork? Enter its https URL, or
+  skip the prompt with `REPO_URL=https://github.com/<you>/openshift-ads.git`.
 - **Password:** the script asks for one password for all users (`dev1`, `dev2`, `pe1`, `pe2`) and
   admins (GitLab `root`, Quay `quayadmin`, ACS/SonarQube `admin`): at least 8 characters from
   `A-Z a-z 0-9 . _ ~ @ % + -`, starting with a letter. Empty = generated; `ADMIN_PASSWORD=<password>`
