@@ -1,7 +1,7 @@
 ---
-# rhtas.redhat.com/v1 (operator 1.5+). The upstream v1alpha1 CR is converted into a CTlog with
-# both trillian.ref and trillian.url set, which the operator rejects. Internal URLs (Trillian,
-# CTlog, Fulcio, Rekor, TSA) are left out: the operator wires the components of the instance.
+# rhtas.redhat.com/v1 (operator 1.5+). Internal URLs (Trillian, CTlog, Fulcio, Rekor, TSA) are left
+# out: the operator wires the components of the instance (setting e.g. both trillian.ref and
+# trillian.url on the CTlog is rejected).
 apiVersion: rhtas.redhat.com/v1
 kind: Securesign
 metadata:

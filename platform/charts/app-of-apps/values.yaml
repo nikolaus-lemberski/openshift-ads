@@ -1,6 +1,5 @@
-# Root chart: one Argo CD Application per platform component.
-# Forked from github.com/redhat-ads-tech/ocp-app-platform-demo-helm (tag v1.4.5) and trimmed to
-# what the two templates (PostgreSQL database, Quarkus REST app) need.
+# Root chart: one Argo CD Application per platform component, for what the two templates
+# (PostgreSQL database, Quarkus REST app) need.
 #
 # bootstrap.sh sets the five values marked "required". Everything else (hostnames, per-service
 # secrets) is derived from them in templates/_helpers.tpl.

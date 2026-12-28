@@ -63,12 +63,8 @@ everything else from `platform/` in this Git repo.
 >   (NooBaa on the default StorageClass, no Ceph; needs an ODF entitlement)
 > - a trusted certificate for `*.apps` (all components verify TLS; `bootstrap.sh` stops otherwise)
 
-Why that size: everything that runs on workers requests ~29 CPU / 73 GiB (platform, Multicloud
-Object Gateway, OpenShift's own workloads, demo apps; ACS and TPA are the largest), plus ~0.4 CPU /
-3 GiB of per-node agents on every worker. CPU requests are the limit: the counts above keep them
-at about two thirds of the workers' capacity, even when the control plane takes nothing, leaving room for
-pipeline builds, Quay's Clair database load and extra demo apps. Single pods need up to 8 GiB.
-Details: [ARCHITECTURE.md](ARCHITECTURE.md#7-maintaining-the-platform).
+Why that size: workers carry ~29 CPU / 73 GiB of requests, single pods need up to 8 GiB.
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#7-sizing).
 
 ```bash
 git push origin main                                  # Argo CD installs what's in Git, not your working copy
@@ -171,8 +167,7 @@ env:
 
 The template creates a Quarkus REST service with a source repo `<group>/<name>`, a GitOps repo
 `<group>/<name>-gitops` (pipelines and environments, owned by the platform team) and the
-namespaces `<name>-dev`, `-preprod` and `-prod`. The pipelines are derived from the upstream
-[Parasol Insurance secured pipelines](https://github.com/redhat-ads-tech/ocp-app-platform-demo-rhdh-templates).
+namespaces `<name>-dev`, `-preprod` and `-prod`.
 
 | Git event (source repo) | Pipeline | Result |
 |---|---|---|
@@ -259,5 +254,3 @@ same name just pushes new tags.
   **only in `template.yaml`**, passed to the skeleton as `values.*`. `scripts/publish-template.sh`
   publishes your working copy without a commit (the next job run overwrites it). `publish:gitlab`
   in RHDH 1.9 rejects a `description` input.
-- **Maintaining `platform/`:** forked from upstream charts; what was changed and why is in
-  [ARCHITECTURE.md 7](ARCHITECTURE.md#7-maintaining-the-platform).
