@@ -1,4 +1,4 @@
-package com.parasol.app;
+package com.acme.app;
 
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;

@@ -38,16 +38,16 @@ spec:
                 sleep 5
               done
 
-              echo "Creating 'Parasol' quality gate..."
+              echo "Creating 'Acme' quality gate..."
               curl -sf -u "${SONAR_AUTH}" \
                 -X POST "${SONAR_URL}/api/qualitygates/create" \
-                -d "name=Parasol" || echo "(may already exist)"
+                -d "name=Acme" || echo "(may already exist)"
 
               # The gate is created with default CAYC conditions including coverage.
               # Remove the coverage condition only.
               echo "Removing coverage condition..."
               CONDITIONS=$(curl -sf -u "${SONAR_AUTH}" \
-                "${SONAR_URL}/api/qualitygates/show?name=Parasol")
+                "${SONAR_URL}/api/qualitygates/show?name=Acme")
 
               for METRIC in new_coverage; do
                 COND_ID=$(echo "${CONDITIONS}" | grep -o "\"id\":\"[^\"]*\",\"metric\":\"${METRIC}\"" | grep -o '"id":"[^"]*"' | grep -o '[a-f0-9-]\{36\}')
@@ -71,16 +71,16 @@ spec:
                 "metric=security_rating&op=GT&error=1"; do
                 curl -sf -u "${SONAR_AUTH}" \
                   -X POST "${SONAR_URL}/api/qualitygates/create_condition" \
-                  -d "gateName=Parasol&${CONDITION}" 2>/dev/null || true
+                  -d "gateName=Acme&${CONDITION}" 2>/dev/null || true
               done
 
               # Set as default
-              echo "Setting 'Parasol' as default quality gate..."
+              echo "Setting 'Acme' as default quality gate..."
               curl -sf -u "${SONAR_AUTH}" \
                 -X POST "${SONAR_URL}/api/qualitygates/set_as_default" \
-                -d "name=Parasol"
+                -d "name=Acme"
 
-              echo "Quality gate 'Parasol' configured and set as default (no coverage requirement)"
+              echo "Quality gate 'Acme' configured and set as default (no coverage requirement)"
           env:
             - name: SONARQUBE_ADMIN_PASSWORD
               valueFrom:

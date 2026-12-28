@@ -46,7 +46,7 @@ gitlab:
       users:
         - id: dev1
         - id: dev2
-    - name: parasol
+    - name: acme
       repo: []
       users:
         - id: dev1

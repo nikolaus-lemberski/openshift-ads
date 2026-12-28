@@ -28,7 +28,7 @@ for NAME in "$@"; do
   oc delete application "${NAME}-db" -n "$RHDH_GITOPS_NAMESPACE" --ignore-not-found --wait=true --timeout=180s
   oc delete appproject "${NAME}-db-bootstrap" -n "$RHDH_GITOPS_NAMESPACE" --ignore-not-found
   oc delete namespace "${NAME}-db" --ignore-not-found --wait=false
-  for group in parasol devteam1; do
+  for group in acme devteam1; do
     id="$(gitlab_project_id "$group/${NAME}-db-gitops")"
     if [[ -n "$id" ]]; then gitlab_api "/projects/$id" -X DELETE >/dev/null; echo "    GitLab project $group/${NAME}-db-gitops deleted"; fi
   done

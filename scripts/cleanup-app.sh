@@ -2,7 +2,7 @@
 # Removes Quarkus apps created via the "Create Quarkus REST Application" template, so a demo can
 # be repeated: Argo CD apps (cascade: pipelines, deployments, ClusterRoleBinding), AppProject,
 # namespaces <name>-dev/-preprod/-prod, GitLab repos <group>/<name> and <group>/<name>-gitops,
-# and the catalog location. Images in Quay (parasol/<name>) and the SonarQube project are kept;
+# and the catalog location. Images in Quay (acme/<name>) and the SonarQube project are kept;
 # a re-created app with the same name simply pushes new tags.
 #
 # Usage: ./scripts/cleanup-app.sh <name> [<name> ...]
@@ -29,7 +29,7 @@ for NAME in "$@"; do
   oc delete appproject "${NAME}-bootstrap" -n "$RHDH_GITOPS_NAMESPACE" --ignore-not-found
   oc delete clusterrolebinding "${NAME}-build-triggers" --ignore-not-found
   for env in dev preprod prod; do oc delete namespace "${NAME}-${env}" --ignore-not-found --wait=false; done
-  for group in parasol devteam1; do
+  for group in acme devteam1; do
     for repo in "$NAME" "${NAME}-gitops"; do
       id="$(gitlab_project_id "$group/$repo")"
       if [[ -n "$id" ]]; then gitlab_api "/projects/$id" -X DELETE >/dev/null; echo "    GitLab project $group/$repo deleted"; fi

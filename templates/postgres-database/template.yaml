@@ -95,8 +95,8 @@ spec:
           title: GitLab group
           type: string
           description: Where the GitOps repository "<name>-db-gitops" is created
-          default: parasol
-          enum: [parasol, devteam1]
+          default: acme
+          enum: [acme, devteam1]
 
   # {{ placeholders }} are replaced with cluster-specific values by
   # scripts/publish-template.sh (same convention as the demo's own templates).

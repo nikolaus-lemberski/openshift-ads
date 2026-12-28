@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib.sh
 detect_env
 
-NAME="${1:?name required}"; GROUP="${2:-parasol}"
+NAME="${1:?name required}"; GROUP="${2:-acme}"
 rhdh_token
 
 echo "==> Refreshing catalog location (picks up a freshly published template)"
@@ -21,7 +21,7 @@ for _ in $(seq 1 20); do
 done
 
 BODY="$(python3 -c 'import json,sys; n,g,v=sys.argv[1:4]; print(json.dumps({"templateRef":"template:default/quarkus-rest-app","values":{
-  "name":n,"description":f"Test app {n}","owner":"group:default/devteam1","system":"system:default/parasol-insurance","gitlabGroup":g,
+  "name":n,"description":f"Test app {n}","owner":"group:default/devteam1","system":"system:default/acme-insurance","gitlabGroup":g,
   "verifyCommits":v=="true"}}))' "$NAME" "$GROUP" "${VERIFY_COMMITS:-false}")"
 rhdh_run_task "$BODY" || exit 1
 cat <<NEXT

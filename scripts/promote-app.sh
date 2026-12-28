@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 source scripts/lib.sh
 detect_env
 
-NAME="${1:?name required}"; TAG="${2:?tag required}"; RELEASE=false; GROUP=parasol
+NAME="${1:?name required}"; TAG="${2:?tag required}"; RELEASE=false; GROUP=acme
 for a in "${@:3}"; do [[ "$a" == --release ]] && RELEASE=true || GROUP="$a"; done
 ID="$(gitlab_project_id "$GROUP/$NAME")"
 [[ -n "$ID" ]] || { echo "ERROR: GitLab project $GROUP/$NAME not found" >&2; exit 1; }

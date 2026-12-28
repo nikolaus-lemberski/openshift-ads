@@ -48,7 +48,7 @@ quay:
   namespace: quay-registry
   adminUser: quayadmin
   organizations:
-    - parasol
+    - acme
   users:
     - username: dev1
       email: dev1@rhdh.com
@@ -82,7 +82,7 @@ rhtas:
   instance: securesign
   rootCert:
     email: admin@rhdemo.com
-    org: Parasol
+    org: Acme
 
 tpa:
   name: trusted-profile-analyzer

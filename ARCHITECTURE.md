@@ -174,8 +174,8 @@ set to `pipelineruns` so a task may mount both PVCs.
 | 1 | `clone-source` | `git-clone` of the pushed revision, TLS verified | |
 | (1a) | `verify-commit` | Only with "Verify commit signatures": `gitsign verify` of `HEAD` ([4.4](#44-commit-signing-optional)) | commit unsigned or signed by someone other than its author |
 | 2 | `maven-build` | `mvn package` (incl. unit tests) on `ubi9/openjdk-21` | build or tests fail |
-| 3 | `sonar-scan` | `mvn sonar:sonar` with `sonar.qualitygate.wait=true` | quality gate `Parasol` fails |
-| 4 | `build-and-push` | `buildah` → `quay.<apps-domain>/parasol/<name>:latest`, result `IMAGE_DIGEST` | |
+| 3 | `sonar-scan` | `mvn sonar:sonar` with `sonar.qualitygate.wait=true` | quality gate `Acme` fails |
+| 4 | `build-and-push` | `buildah` → `quay.<apps-domain>/acme/<name>:latest`, result `IMAGE_DIGEST` | |
 | 5 | `acs-image-scan` | `roxctl image scan` by digest, summary for RHDH | |
 | 5 | `acs-image-check` | `roxctl image check` against build-time policies | an enforced policy is violated |
 | 6 | `acs-deployment-check` | Renders `app/` with `values-dev.yaml` + new digest, `roxctl deployment check` | an enforced deploy-time policy is violated |
@@ -317,7 +317,7 @@ promotion to preprod and prod:
 
 ```
 ec sigstore initialize --mirror <TUF> --root <TUF>/root.json
-ec validate image --image <registry>/parasol/<name>@sha256:… \
+ec validate image --image <registry>/acme/<name>@sha256:… \
    --certificate-identity  https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller \
    --certificate-oidc-issuer https://kubernetes.default.svc \
    --rekor-url <Rekor> --policy /tmp/policy.yaml
@@ -370,7 +370,7 @@ certificate, TLS verified). The TSA is deployed but not used by the pipelines.
   `RuntimeDefault` seccomp) and resource requests explicitly, because the check only sees the
   manifest.
 - ACS pulls images from Quay through an image integration created by `quay-integration-job`.
-- **SonarQube** quality gate `Parasol` (default gate): no coverage condition; fails on
+- **SonarQube** quality gate `Acme` (default gate): no coverage condition; fails on
   reliability/security/maintainability rating worse than A on new code, reliability/security
   rating worse than A overall, or any open issue (`violations > 0`).
 
@@ -413,14 +413,14 @@ What a production setup would do differently; worth saying in customer conversat
 | **Red Hat Developer Hub** | Portal: templates, catalog, TechDocs, plugin tabs | `rhdh` | OIDC login against Keycloak (`preferredUsernameMatchingUserEntityName`); catalog from GitLab (5 min) and Keycloak users/groups (2 min); dynamic plugins: Kubernetes, Topology, Tekton, Argo CD (+ scaffolder action), GitLab (catalog, scaffolder, frontend), Quay, SonarQube; static external-access token = `rhdh/backend-secret` (used by the scripts) |
 | **Keycloak** (Red Hat build) | Identity for RHDH, OpenShift, TPA, gitsign | `keycloak` (or `rhdh-keycloak`) | Realm `backstage`; users `dev1`, `dev2` (`developers`, `devteam1`), `pe1`, `pe2` (`platformengineers`, `rhdh`); clients `backstage`, `backstage-plugin`, `openshift`, `trusted-artifact-signer`, `tpa-frontend`, `tpa-cli`; host `sso.<apps-domain>` unless taken |
 | **OpenShift OAuth** | Console login via Keycloak | `openshift-config` | OpenID provider `developers`; keeps the cluster's existing providers (`extraIdentityProviders`) |
-| **GitLab** (CE, `quay.io/redhat-gpte`) | Source and GitOps repos, webhooks | `gitlab` | Local users with the common password; root PAT generated and stored in Vault (`gitlab/token`); groups `parasol`, `devteam1`, `rhdh` |
+| **GitLab** (CE, `quay.io/redhat-gpte`) | Source and GitOps repos, webhooks | `gitlab` | Local users with the common password; root PAT generated and stored in Vault (`gitlab/token`); groups `acme`, `devteam1`, `rhdh` |
 | **OpenShift Pipelines** | Runs the pipelines; Triggers; Chains | `openshift-pipelines` | Coschedule `pipelineruns`; Chains keyless via Fulcio, Rekor upload, deep inspection ([4.2](#42-keyless-signing-with-tekton-chains)) |
 | **Trusted Artifact Signer** | Private Sigstore | `trusted-artifact-signer` | Securesign `v1`; Fulcio issuers Keycloak (email) + Kubernetes (SA); Rekor with search index; TUF root keys in Secret `tuf-root-keys` ([4.6](#46-trust-root-trusted-artifact-signer)) |
 | **Advanced Cluster Security** | Image scan, build- and deploy-time policies | `stackrox` | Central + SecuredCluster `local-cluster`; API token job → Vault `acs/api-token`; Quay image integration; `Fixable Severity at least Important` set to inform; on releases without the `OLMConfig` option: admission policy `rhacs-require-cluster-privileges` and `IGNORE_UNSAFE_RBAC=true` |
 | **Trusted Profile Analyzer** | SBOM repository and analysis | `trusted-profile-analyzer` | Chart 1.2.6 (Helm schema validation skipped for Helm 4); Postgres + NooBaa bucket; OIDC via Keycloak, pipeline uploads with client `tpa-cli` (client credentials) |
 | **Conforma** | Policy verification before promotion | (pipeline task) | CLI image `rhtas/ec-rhel9:0.9`; pinned release policy, `@minimal` ([4.5](#45-verification-gate-conforma)) |
-| **SonarQube** (community) | Static analysis, quality gate | `sonarqube` | Own Postgres; admin password from Vault; gate `Parasol` as default ([4.7](#47-scanning-and-policy-acs-and-sonarqube)); token in Vault for RHDH |
-| **Quay** | Image registry for images, signatures, attestations | `quay-registry` | Operator-managed; NooBaa object storage; Clair scans for the RHDH Image Registry tab (pipelines gate on ACS); org `parasol`, push-to-create public repos (`CREATE_PRIVATE_REPO_ON_PUSH: false`); robot auth in Vault `quay/auth` |
+| **SonarQube** (community) | Static analysis, quality gate | `sonarqube` | Own Postgres; admin password from Vault; gate `Acme` as default ([4.7](#47-scanning-and-policy-acs-and-sonarqube)); token in Vault for RHDH |
+| **Quay** | Image registry for images, signatures, attestations | `quay-registry` | Operator-managed; NooBaa object storage; Clair scans for the RHDH Image Registry tab (pipelines gate on ACS); org `acme`, push-to-create public repos (`CREATE_PRIVATE_REPO_ON_PUSH: false`); robot auth in Vault `quay/auth` |
 | **Vault** | Secret store | `vault` | Single instance, KV v2 at `kv/`, Kubernetes auth role `rhdh-role` (read/list), auto-unseal CronJob; seeded by the setup jobs ([6](#6-secrets)) |
 | **External Secrets Operator** (Red Hat) | Vault → Kubernetes Secrets | `external-secrets-operator`, `external-secrets` | ClusterSecretStore `vault-secret-store` (Kubernetes auth, `kv` v2); API `external-secrets.io/v1`; operator NetworkPolicies opened for egress to Vault :8200 |
 | **CloudNativePG** (partner, not Red Hat supported) | PostgreSQL for golden path 1 | `openshift-operators` | Installed by `template-publisher`; one `Cluster` per database, `restricted-v2` SCC |

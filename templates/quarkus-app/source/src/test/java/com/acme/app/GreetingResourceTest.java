@@ -1,4 +1,4 @@
-package com.parasol.app;
+package com.acme.app;
 
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Test;
@@ -11,9 +11,9 @@ class GreetingResourceTest {
 
     @Test
     void hello() {
-        given().queryParam("name", "Parasol")
+        given().queryParam("name", "Acme")
                 .when().get("/api/hello")
-                .then().statusCode(200).body(is("Hello Parasol!"));
+                .then().statusCode(200).body(is("Hello Acme!"));
     }
 
     @Test

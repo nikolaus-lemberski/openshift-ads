@@ -126,7 +126,7 @@ CloudNativePG `Cluster` in namespace `<name>-db`, and RHDH registers a `Resource
 
    ![dev1: template card on the Create page](images/dev1-template-card.png)
 
-2. Enter `inventory`, owner `devteam1`, system `parasol-insurance`, small, PG 17, `parasol` → **Create**.
+2. Enter `inventory`, owner `devteam1`, system `acme-insurance`, small, PG 17, `acme` → **Create**.
 
    ![dev1: order form, page 1 of 4](images/dev1-order-form.png)
 
@@ -185,7 +185,7 @@ dev app, so it shows a processing error until the first dev deployment.
 ### Demo script
 
 1. `dev1`: **Create… → Create Quarkus REST Application**, name `claims-api`, owner `devteam1`,
-   system `parasol-insurance`, group `parasol` → **Create** (~10 s).
+   system `acme-insurance`, group `acme` → **Create** (~10 s).
 2. **Open in catalog → CI**: the first push pipeline is already running (~5-8 min). Meanwhile:
    **Argo CD** tab (4 apps), source and GitOps repos in GitLab.
 3. Dev is up: the GitOps repo gets the commit "Deploy latest to dev". Open **App (dev)** from the
@@ -240,7 +240,7 @@ same name just pushes new tags.
 |---|---|
 | `templates/` | The RHDH templates `postgres-database` and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
 | `scripts/` | Rehearse/cleanup scripts above, `publish-template` for trying template changes, shared `lib.sh` |
-| `platform/` | `bootstrap/` (script, GitOps operator, root Application), `charts/` (app-of-apps and one chart per component), `catalog/` (System `parasol-insurance`) |
+| `platform/` | `bootstrap/` (script, GitOps operator, root Application), `charts/` (app-of-apps and one chart per component), `catalog/` (System `acme-insurance`) |
 | `images/` | Screenshots used in this README |
 
 ## Good to know

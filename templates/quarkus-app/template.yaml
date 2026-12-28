@@ -5,7 +5,7 @@ metadata:
   title: Create Quarkus REST Application
   description: >-
     New Quarkus REST service with its own source and GitOps repositories, the secured
-    Parasol pipeline (SonarQube, ACS, SBOM/TPA, signing) and three environments.
+    pipeline (SonarQube, ACS, SBOM/TPA, signing) and three environments.
     Push to main deploys to dev, a Git tag promotes to preprod, a GitLab release to prod.
   annotations:
     backstage.io/techdocs-ref: dir:.
@@ -63,8 +63,8 @@ spec:
           title: GitLab group
           type: string
           description: Where the repositories "<name>" (source) and "<name>-gitops" are created
-          default: parasol
-          enum: [parasol, devteam1]
+          default: acme
+          enum: [acme, devteam1]
         verifyCommits:
           title: Verify commit signatures
           type: boolean
@@ -93,9 +93,9 @@ spec:
           system: ${{ parameters.system }}
           gitlabGroup: ${{ parameters.gitlabGroup }}
           namespace: ${{ parameters.name }}-dev
-          dev_email: ${{ user.entity.spec.profile.email or 'dev@parasol.local' }}
+          dev_email: ${{ user.entity.spec.profile.email or 'dev@acme.local' }}
           image_host: quay.{{ cluster_subdomain }}
-          image_organization: parasol
+          image_organization: acme
           gitlab_host: {{ gitlab_host }}
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}
@@ -116,9 +116,9 @@ spec:
           system: ${{ parameters.system }}
           gitlabGroup: ${{ parameters.gitlabGroup }}
           namespace: ${{ parameters.name }}-dev
-          dev_email: ${{ user.entity.spec.profile.email or 'dev@parasol.local' }}
+          dev_email: ${{ user.entity.spec.profile.email or 'dev@acme.local' }}
           image_host: quay.{{ cluster_subdomain }}
-          image_organization: parasol
+          image_organization: acme
           gitlab_host: {{ gitlab_host }}
           gitops_namespace: {{ rhdh_gitops_namespace }}
           cluster_subdomain: {{ cluster_subdomain }}

@@ -9,7 +9,7 @@ production.
 | GitOps repository `<group>/<name>-gitops` | `argocd/` (4 Argo CD applications), `build/` (Tekton), `app/` (Helm chart, one values file per environment) |
 | Namespaces | `<name>-dev` (app + pipelines), `<name>-preprod`, `<name>-prod` |
 | Pipelines | `push`, `tag-promote` + `validate`, `release-promote` |
-| Image | `quay.<apps-domain>/parasol/<name>` (`latest` from main, one tag per Git tag, signed SBOM attestation); environments run it by digest |
+| Image | `quay.<apps-domain>/acme/<name>` (`latest` from main, one tag per Git tag, signed SBOM attestation); environments run it by digest |
 | Catalog | Component `<name>` with Argo CD, Kubernetes/Topology, CI, Image Registry, SonarQube, GitLab, API and Docs tabs; API `<name>-api` (OpenAPI read from the dev app's `/q/openapi`) |
 
 | Git event | Result |
