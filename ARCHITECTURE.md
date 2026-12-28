@@ -512,6 +512,11 @@ Parasol Insurance app). Changes compared to upstream:
 | Platform, requested | 16.4 | 48.6 GiB |
 | Platform, actually used (idle) | 4.2 | 25.5 GiB |
 | OpenShift + RHDP add-ons (ODF client, SSO Keycloak, cert-manager), requested | 13.0 | 42.5 GiB |
+| Standalone Multicloud Object Gateway (only without ODF, `odf.install`), requested | 4.2 | 17.5 GiB |
+| Standalone Multicloud Object Gateway, actually used (idle) | 0.3 | 1.5 GiB |
+
+Without ODF, the standalone Multicloud Object Gateway's biggest requesters are its two database
+instances and noobaa-core (4 GiB each) and noobaa-endpoint (2 GiB).
 
 The biggest requesters are ACS (10.5 CPU / 20 GiB; Central DB alone 4 CPU / 8 GiB) and TPA
 (16.5 GiB; server and importer 8 GiB each). Quay's Clair adds 4.5 CPU / 6 GiB requested (initial
