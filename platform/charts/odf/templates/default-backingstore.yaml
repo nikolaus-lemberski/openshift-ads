@@ -10,8 +10,10 @@
 # needed for a demo). ocs-operator keeps both fields when it reconciles the CR.
 #
 # The patch runs as a Job in wave 0, next to the StorageCluster: the StorageCluster only gets
-# Ready once NooBaa is, and that needs the patch. A Job's pod template is immutable: rename the
-# Job when changing the patch.
+# Ready once NooBaa is, and that needs the patch. On a fresh cluster the first sync attempt can't
+# create the StorageCluster (the operator hasn't installed its CRD yet), and Argo CD would wait
+# for this Job forever instead of retrying. So the Job is a Sync hook, recreated on every attempt,
+# and fails fast when the StorageCluster is missing: the attempt fails and the retry creates it.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -32,6 +34,9 @@ rules:
   - apiGroups: ["noobaa.io"]
     resources: ["noobaas"]
     verbs: ["get", "list", "patch"]
+  - apiGroups: ["ocs.openshift.io"]
+    resources: ["storageclusters"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -56,12 +61,14 @@ metadata:
   namespace: {{ .Values.operator.namespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "0"
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
-  backoffLimit: 10
+  backoffLimit: 0
   template:
     spec:
       serviceAccountName: noobaa-default-backingstore
-      restartPolicy: OnFailure
+      restartPolicy: Never
       containers:
         - name: patch
           image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
@@ -70,9 +77,21 @@ spec:
             - -c
             - |
               set -euo pipefail
+              ns={{ .Values.operator.namespace }}
+              wait_for() {  # wait_for <seconds> <resource> <name>
+                for ((i = 0; i < $1; i += 10)); do
+                  oc get "$2" "$3" -n "$ns" >/dev/null 2>&1 && return 0
+                  sleep 10
+                done
+                return 1
+              }
+              # Applied in the same wave as this Job, so it shows up within seconds - unless the CRD
+              # was missing. Then fail, so Argo CD retries the sync.
+              wait_for 120 storageclusters.ocs.openshift.io ocs-storagecluster \
+                || { echo "StorageCluster not created (CRD not installed yet?) - failing so Argo CD retries"; exit 1; }
               echo "Waiting for the NooBaa CR (created by ocs-operator)..."
-              until oc get noobaa noobaa -n {{ .Values.operator.namespace }} >/dev/null 2>&1; do sleep 10; done
-              oc patch noobaa noobaa -n {{ .Values.operator.namespace }} --type merge \
+              wait_for 900 noobaas.noobaa.io noobaa || { echo "NooBaa CR not created after 15 minutes"; exit 1; }
+              oc patch noobaa noobaa -n "$ns" --type merge \
                 -p '{"spec":{"manualDefaultBackingStore":true,"dbSpec":{"instances":1}}}'
 ---
 apiVersion: noobaa.io/v1alpha1
