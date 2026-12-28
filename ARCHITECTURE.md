@@ -515,6 +515,23 @@ Parasol Insurance app). Changes compared to upstream:
 | Standalone Multicloud Object Gateway (only without ODF, `odf.install`), requested | 1.6 | 5.5 GiB |
 | Standalone Multicloud Object Gateway, actually used (idle) | 0.3 | 1.5 GiB |
 
+**Sizing on AWS** (measured on a fresh `aws` cluster, OpenShift 4.22, standalone Multicloud Object
+Gateway, Developer Hub and two demo apps running, CPU in cores):
+
+| | CPU | Memory |
+|---|---|---|
+| Everything not pinned to the control plane (platform, OpenShift's own workloads, demo apps), requested | 28.5 | 73 GiB |
+| Per-node agents on every worker (OVN, DNS, ACS collector, …), requested | 0.4 | 3.2 GiB |
+| Whole cluster, actually used (idle) | 6.6 | 80 GiB |
+
+CPU requests decide the worker count. Allocatable after OpenShift's reservations: `m5a.2xlarge`
+~7.5 CPU / 28 GiB, `m5a.4xlarge` 15.5 CPU / 58 GiB, `m5a.8xlarge` ~31.5 CPU / 120 GiB. With the
+agents subtracted, 28.5 CPU need 6 × `m5a.2xlarge` (67 %), 3 × `m5a.4xlarge` (63 %) or 2 ×
+`m5a.8xlarge` (46 %); memory stays around half or less. The rest is headroom for pipeline task pods
+(they request almost nothing but use several GiB during Maven and image builds), Clair's initial
+vulnerability load and more demo apps. The tested RHDP `aws` cluster also had a schedulable
+control plane (3 × `m6a.4xlarge`); that adds headroom but isn't counted, since it isn't guaranteed.
+
 Without ODF, the standalone Multicloud Object Gateway runs with lowered requests (chart `odf`: one
 DB instance, one endpoint; ODF's defaults request 4.2 CPU / 17.5 GiB).
 

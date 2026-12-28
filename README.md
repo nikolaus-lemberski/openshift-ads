@@ -42,8 +42,18 @@ everything else from `platform/` in this Git repo.
 
 > [!NOTE]
 > **Cluster for Red Hat associates:** order [OpenShift Container Platform Cluster](https://catalog.demo.redhat.com/catalog/babylon-catalog-prod/order/published.ocp4-cluster.prod)
-> from the Red Hat Demo Platform catalog (Red Hat internal): Cloud Provider `cnv`, OpenShift `4.22`,
-> Cluster size `multinode`, 3 workers with `16` CPU / `64Gi` memory. It meets all prerequisites.
+> from the Red Hat Demo Platform catalog (Red Hat internal), OpenShift `4.22`. Both cloud providers
+> meet all prerequisites:
+> - Cloud Provider `cnv` (includes ODF): Cluster size `multinode`, 3 workers with `16` CPU / `64Gi`
+>   memory.
+> - Cloud Provider `aws` (no ODF, `bootstrap.sh` installs the standalone Multicloud Object Gateway):
+>   worker instance type and count from this table (tested: 3 × `m5a.4xlarge`):
+>
+>   | Worker instance type | vCPU / memory | Workers |
+>   |---|---|---|
+>   | `m5a.4xlarge` (recommended) | 16 / 64 GiB | 3 |
+>   | `m5a.2xlarge` | 8 / 32 GiB | 6 |
+>   | `m5a.8xlarge` | 32 / 128 GiB | 2 |
 >
 > **Everyone else:** an OpenShift 4.22 cluster (the tested version; 4.20+ works) of the same size,
 > with cluster-admin and:
@@ -53,9 +63,12 @@ everything else from `platform/` in this Git repo.
 >   (NooBaa on the default StorageClass, no Ceph; needs an ODF entitlement)
 > - a trusted certificate for `*.apps` (all components verify TLS; `bootstrap.sh` stops otherwise)
 
-Why that size: the platform requests ~16 CPU / 49 GiB (ACS and TPA are the largest), and single
-pods need up to 8 GiB, so smaller workers don't fit once Developer Hub, Quay's Clair and the demo
-workloads are added.
+Why that size: everything that runs on workers requests ~29 CPU / 73 GiB (platform, Multicloud
+Object Gateway, OpenShift's own workloads, demo apps; ACS and TPA are the largest), plus ~0.4 CPU /
+3 GiB of per-node agents on every worker. CPU requests are the limit: the counts above keep them
+at about two thirds of the workers' capacity, even when the control plane takes nothing, leaving room for
+pipeline builds, Quay's Clair database load and extra demo apps. Single pods need up to 8 GiB.
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#7-maintaining-the-platform).
 
 ```bash
 git push origin main                                  # Argo CD installs what's in Git, not your working copy
