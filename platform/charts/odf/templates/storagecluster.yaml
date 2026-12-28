@@ -13,3 +13,20 @@ metadata:
 spec:
   multiCloudGateway:
     reconcileStrategy: standalone
+    endpoints:   # one S3 endpoint pod, no autoscaling
+      minCount: 1
+      maxCount: 1
+  # Lower requests than ODF's defaults (core 1 CPU / 4 GiB, each DB instance 0.5 CPU / 4 GiB,
+  # endpoint 1 CPU / 2 GiB, all requests = limits): a demo uses a fraction of that (idle: core
+  # ~0.6 GiB, DB ~0.15 GiB, endpoint ~0.25 GiB). ocs-operator copies them into the NooBaa CR.
+  # The DB instance count (default 2) is set to 1 by the Job in default-backingstore.yaml.
+  resources:
+    noobaa-core:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { cpu: "1", memory: 3Gi }
+    noobaa-db:   # PostgreSQL: shared_buffers 512 MB
+      requests: { cpu: 100m, memory: 512Mi }
+      limits: { cpu: 500m, memory: 2Gi }
+    noobaa-endpoint:
+      requests: { cpu: 100m, memory: 512Mi }
+      limits: { cpu: "1", memory: 2Gi }

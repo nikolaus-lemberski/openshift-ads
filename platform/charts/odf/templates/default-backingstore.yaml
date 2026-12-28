@@ -6,8 +6,12 @@
 # StorageClass openshift-storage.noobaa.io) and Quay's noobaa-status job expect that name.
 # Size and resources as Quay's job sets them (quay-registry/templates/cm-noobaa-status.yaml).
 #
+# The same patch sets one DB instance instead of two (StorageCluster has no field for it; HA isn't
+# needed for a demo). ocs-operator keeps both fields when it reconciles the CR.
+#
 # The patch runs as a Job in wave 0, next to the StorageCluster: the StorageCluster only gets
-# Ready once NooBaa is, and that needs the patch.
+# Ready once NooBaa is, and that needs the patch. A Job's pod template is immutable: rename the
+# Job when changing the patch.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -48,7 +52,7 @@ subjects:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: noobaa-manual-default-backingstore
+  name: noobaa-cr-settings
   namespace: {{ .Values.operator.namespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "0"
@@ -69,7 +73,7 @@ spec:
               echo "Waiting for the NooBaa CR (created by ocs-operator)..."
               until oc get noobaa noobaa -n {{ .Values.operator.namespace }} >/dev/null 2>&1; do sleep 10; done
               oc patch noobaa noobaa -n {{ .Values.operator.namespace }} --type merge \
-                -p '{"spec":{"manualDefaultBackingStore":true}}'
+                -p '{"spec":{"manualDefaultBackingStore":true,"dbSpec":{"instances":1}}}'
 ---
 apiVersion: noobaa.io/v1alpha1
 kind: BackingStore
