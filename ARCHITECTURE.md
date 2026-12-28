@@ -455,7 +455,7 @@ No credential is stored in Git. Setup jobs generate or derive credentials and wr
 | `acs/api-token` | ACS API token job | `acs-api-token` (roxctl) |
 | `sonarqube/admin-password`, `sonarqube/token` | Vault setup, SonarQube token job | `sonar-scan`, RHDH SonarQube plugin |
 | `tpa/cli-client-secret` | Vault setup | `upload-sbom-to-tpa` |
-| `parasol-insurance-secured/webhook-secret` | Vault setup | GitLab webhooks and the EventListener interceptor |
+| `gitlab/webhook-secret` | Vault setup | GitLab webhooks and the EventListener interceptor |
 | `keycloak/*` | Vault setup | RHDH and OpenShift OIDC clients |
 | `rhdh/backend-secret`, `rhdh/kubernetes-sa-token`, `rhdh/argocd-password` | Vault setup, RHDH prereqs job | RHDH |
 
