@@ -1,0 +1,21 @@
+{{- if .Values.odf.install }}
+# Only on clusters without ODF: bootstrap.sh sets odf.install when the StorageClass
+# openshift-storage.noobaa.io is missing. Installs the ODF operator with a standalone Multicloud
+# Object Gateway (no Ceph) - the S3 storage for Quay and TPA.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "app-of-apps.metadata" (dict "name" .Values.odf.name "namespace" .Values.argocd.namespace "syncWave" "0") }}
+spec:
+  destination:
+    namespace: {{ .Values.noobaa.namespace }}
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+{{ include "app-of-apps.source" (list . "odf") | indent 4 }}
+    helm:
+      valuesObject:
+        operator:
+          namespace: {{ .Values.noobaa.namespace }}
+          source: {{ include "app-of-apps.operatorSource" . }}
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}
+{{- end }}

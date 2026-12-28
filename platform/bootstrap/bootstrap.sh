@@ -5,8 +5,9 @@
 #   3. create the root Application with the cluster-specific values (apps domain, API URL,
 #      password); Argo CD installs everything else from platform/charts/
 #
-# Prerequisites: oc logged in as cluster-admin, ODF (default StorageClass + Multicloud Object
-# Gateway), this repository pushed to a Git server (public, or private with a deploy key).
+# Prerequisites: oc logged in as cluster-admin, a default StorageClass, this repository pushed to
+# a Git server (public, or private with a deploy key). Quay and TPA need the ODF Multicloud Object
+# Gateway: without ODF, Argo CD installs the ODF operator with a standalone one (charts/odf).
 #
 # Usage: REPO_URL=https://github.com/<you>/<repo>.git [REVISION=main] platform/bootstrap/bootstrap.sh
 #        Private repo: add a read-only deploy key and pass
@@ -83,8 +84,22 @@ echo "   cluster: $API_SERVER ($APPS_DOMAIN)"
 echo "   source:  $REPO_URL @ $REVISION"
 oc get storageclass -o jsonpath='{.items[*].metadata.annotations.storageclass\.kubernetes\.io/is-default-class}' | grep -q true \
   || warn "no default StorageClass - GitLab, Quay, Vault etc. need one"
-oc get storageclass openshift-storage.noobaa.io >/dev/null 2>&1 \
-  || warn "StorageClass openshift-storage.noobaa.io missing - Quay and TPA need the ODF Multicloud Object Gateway"
+# S3 for Quay and TPA: the ODF Multicloud Object Gateway. Clusters without ODF get the ODF operator
+# with a standalone Multicloud Object Gateway (app-of-apps value odf.install). Re-runs keep that
+# decision: once installed, the StorageClass exists, but it's ours.
+ODF_INSTALL="$(oc get applications.argoproj.io app-of-apps -n openshift-gitops \
+  -o jsonpath='{.spec.source.helm.valuesObject.odf.install}' 2>/dev/null || true)"
+if [[ "$ODF_INSTALL" == "true" ]]; then
+  echo "   object storage: standalone Multicloud Object Gateway (installed by this platform)"
+elif oc get storageclass openshift-storage.noobaa.io >/dev/null 2>&1; then
+  echo "   object storage: ODF Multicloud Object Gateway (provided by the cluster)"
+  ODF_INSTALL=false
+else
+  echo "   object storage: no ODF - installing the ODF operator with a standalone Multicloud Object Gateway"
+  oc get packagemanifest odf-operator -n openshift-marketplace >/dev/null 2>&1 \
+    || die "no ODF and the operator catalog has no odf-operator (redhat-operators) - install ODF first"
+  ODF_INSTALL=true
+fi
 # Argo CD (cloning from GitLab), Chains and the pipeline tasks (Quay, Fulcio, Rekor, TUF) and the OIDC logins expect
 # a publicly trusted *.apps certificate, as RHDP provides it (cert-manager + Let's Encrypt).
 if ! curl -s -o /dev/null "https://console-openshift-console.${APPS_DOMAIN}"; then
@@ -119,10 +134,12 @@ fi
 
 say "3/3 Root application"
 
-# Optional values for clusters that are not empty (e.g. RHDP clusters with an "SSO" option):
+# Optional values for clusters that are not empty (e.g. RHDP clusters with an "SSO" option), and
+# odf.install for clusters without ODF (see Checks):
 # - keep the cluster's existing identity providers next to the demo Keycloak ("developers")
 # - if sso.<apps domain> already belongs to another Keycloak, use a different namespace and host
 EXTRA='{}'
+if [[ "$ODF_INSTALL" == "true" ]]; then EXTRA="$(jq -c '.odf.install = true' <<<"$EXTRA")"; fi
 IDPS="$(oc get oauth cluster -o json | jq -c '[.spec.identityProviders // [] | .[] | select(.name != "developers")]')"
 if [[ "$IDPS" != "[]" ]]; then
   echo "   keeping identity providers: $(jq -r 'map(.name) | join(", ")' <<<"$IDPS")"

@@ -47,7 +47,10 @@ everything else from `platform/` in this Git repo.
 >
 > **Everyone else:** an OpenShift 4.22 cluster (the tested version; 4.20+ works) of the same size,
 > with cluster-admin and:
-> - ODF as the default StorageClass, including the Multicloud Object Gateway (for Quay and TPA)
+> - a default StorageClass (any, all volumes are ReadWriteOnce)
+> - the ODF Multicloud Object Gateway for Quay and TPA: if the cluster has no ODF, `bootstrap.sh`
+>   detects it and Argo CD installs the ODF operator with a standalone Multicloud Object Gateway
+>   (NooBaa on the default StorageClass, no Ceph; needs an ODF entitlement)
 > - a trusted certificate for `*.apps` (all components verify TLS; `bootstrap.sh` stops otherwise)
 
 Why that size: the platform requests ~16 CPU / 49 GiB (ACS and TPA are the largest), and single

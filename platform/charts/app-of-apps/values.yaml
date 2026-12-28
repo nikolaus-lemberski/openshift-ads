@@ -61,6 +61,13 @@ noobaa:
   name: noobaa
   namespace: openshift-storage
 
+# Clusters without ODF: install the ODF operator with a standalone Multicloud Object Gateway
+# (NooBaa on the default StorageClass, no Ceph). bootstrap.sh sets install: true when the
+# StorageClass openshift-storage.noobaa.io is missing (and keeps it on re-runs).
+odf:
+  install: false
+  name: odf
+
 acs:
   name: acs
   namespace: stackrox

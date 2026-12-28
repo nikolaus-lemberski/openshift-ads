@@ -35,8 +35,8 @@ spec:
       g, system:cluster-admins, role:admin
       g, cluster-admins, role:admin
     scopes: '[groups]'
-  # Health checks for OLM Subscriptions, CatalogSources and QuayRegistry, so sync waves wait
-  # until operators and Quay are really ready.
+  # Health checks for OLM Subscriptions, CatalogSources, QuayRegistry and StorageCluster, so sync waves wait
+  # until operators, Quay and NooBaa are really ready.
   extraConfig:
     resource.customizations: |
       operators.coreos.com/Subscription:
@@ -106,6 +106,19 @@ spec:
             hs = { status = "Progressing", message = "Instance is waiting for initialization" }
           end
 
+          return hs
+
+      ocs.openshift.io/StorageCluster:
+        health.lua: |
+          local hs = { status = "Progressing", message = "Waiting for the StorageCluster" }
+          if obj.status ~= nil and obj.status.phase ~= nil then
+            if obj.status.phase == "Ready" then
+              hs.status = "Healthy"
+            elseif obj.status.phase == "Error" then
+              hs.status = "Degraded"
+            end
+            hs.message = "Phase: " .. obj.status.phase
+          end
           return hs
 
       operators.coreos.com/CatalogSource:

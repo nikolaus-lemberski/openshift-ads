@@ -49,14 +49,15 @@ Two Argo CD instances keep platform and workloads apart:
 
 ```
 bootstrap.sh
-  ├─ checks: cluster-admin, trusted *.apps certificate, ODF / NooBaa
+  ├─ checks: cluster-admin, trusted *.apps certificate, default StorageClass, ODF / NooBaa
+  │         (no ODF: sets odf.install, kept on re-runs)
   ├─ asks for one password (or keeps the existing one on re-runs)
   ├─ OLMConfig: disable OLM role aggregation (where the OpenShift release supports it)
   ├─ installs the OpenShift GitOps operator + Argo CD settings
   └─ applies the root Application app-of-apps (repo URL, revision, apps domain, API URL, password)
         │  Argo CD, automated sync with prune + self-heal, retries
         ▼
-   wave 0  Vault, External Secrets, OpenShift Pipelines (+ Chains config), ACS
+   wave 0  Vault, External Secrets, OpenShift Pipelines (+ Chains config), ACS, ODF (only with odf.install)
    wave 1  GitLab, Keycloak, Quay, Argo CD instance rhdh-gitops
    wave 2  SonarQube, Trusted Artifact Signer, TPA prerequisites, Developer Hub operator
    wave 3  Developer Hub, OpenShift OAuth (Keycloak login), TPA
@@ -424,7 +425,7 @@ What a production setup would do differently; worth saying in customer conversat
 | **External Secrets Operator** (Red Hat) | Vault → Kubernetes Secrets | `external-secrets-operator`, `external-secrets` | ClusterSecretStore `vault-secret-store` (Kubernetes auth, `kv` v2); API `external-secrets.io/v1`; operator NetworkPolicies opened for egress to Vault :8200 |
 | **CloudNativePG** (partner, not Red Hat supported) | PostgreSQL for golden path 1 | `openshift-operators` | Installed by `template-publisher`; one `Cluster` per database, `restricted-v2` SCC |
 | **template-publisher** | Publishes the golden paths | `template-publisher` | Job per Git revision; replaces cluster placeholders; pushes to `rhdh/golden-path-templates` and `rhdh/platform-catalog` |
-| **ODF / NooBaa** (prerequisite) | Default StorageClass, S3 for Quay and TPA | `openshift-storage` | Provided by the RHDP cluster |
+| **ODF / NooBaa** | S3 for Quay and TPA (`ObjectBucketClaim` on `openshift-storage.noobaa.io`, route `s3-openshift-storage`) | `openshift-storage` | Provided by the RHDP cluster. Without ODF (`odf.install`, set by `bootstrap.sh`): chart `odf` installs the ODF operator and a `StorageCluster` with `multiCloudGateway.reconcileStrategy: standalone` (NooBaa only, database and pv-pool BackingStore on the default StorageClass); Quay's noobaa-status job sizes the BackingStore |
 
 ### Images used by the pipeline tasks
 

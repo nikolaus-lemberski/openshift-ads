@@ -1,0 +1,5 @@
+operator:
+  namespace: openshift-storage
+  channel: ""             # empty: the catalog's default channel (matches the cluster's OpenShift release)
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
