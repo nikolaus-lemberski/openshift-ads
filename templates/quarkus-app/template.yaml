@@ -159,12 +159,18 @@ spec:
       input:
         repoContentsUrl: ${{ steps['publish-source'].output.repoContentsUrl }}
         catalogInfoPath: /catalog-info.yaml
+        # After registering, the action dry-runs the location to find the entity for the output
+        # link. A dry run also processes the child location catalog-api.yaml, whose OpenAPI
+        # definition comes from the dev app, which isn't deployed yet: 400. optional ignores that
+        # (the link below uses the known entity ref instead). Should the registration itself ever
+        # fail, the GitLab discovery provider finds catalog-info.yaml within 5 minutes.
+        optional: true
 
   output:
     links:
       - title: Open in catalog
         icon: catalog
-        entityRef: ${{ steps['register'].output.entityRef }}
+        entityRef: component:default/${{ parameters.name }}
       - title: Source repository
         icon: github
         url: ${{ steps['publish-source'].output.remoteUrl }}
