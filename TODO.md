@@ -28,9 +28,22 @@ Keycloak goes first among the big upgrades because OpenShift OAuth, Developer Hu
 
 Note: not an in-place upgrade. PostgreSQL 16 cannot start on the PG12 data directory, so an existing cluster needs the `rhdh-keycloak` namespace deleted (Argo CD recreates it; client secrets and realm object ids are deterministic, so consumers keep working). After that, restart the TPA `server` deployment: it caches the old realm's signing keys and answers uploads with 401. A fresh bootstrap needs none of this.
 
-## Step 3: Developer Hub 2.1
+Found during Step 3: Keycloak 26.6 only accepts admin API tokens whose audience is the admin endpoint (built-in client scope `kc-admin-api`). The Developer Hub Keycloak org provider got HTTP 401 and synced no users. Fixed by defining `kc-admin-api` in the realm import's `clientScopes` and adding it to the `backstage-plugin` client (Keycloak creates built-in scopes only after importing the clients, so a bare reference is dropped; verified with a fresh realm re-import).
 
-- [ ] **Developer Hub → 2.1.** `platform/charts/developer-hub-prereqs/values.yaml` pins `fast-1.9` and `startingCSV: rhdh-operator.v1.9.3`; 1.9 ended support 9 Nov 2026. 2.1 is GA 10 Nov 2026 (OpenShift 4.22 and 5.0). Migrate the channel, the Backstage custom resource, and the dynamic-plugin overlays pinned to Backstage `1.45.3` in `platform/charts/developer-hub/templates/configmap-dynamic-plugins.yaml`.
+## Step 3: Developer Hub 2.1 (done 29 Dec 2026, verified: dev1 login, Keycloak user/group sync, all plugin backends, both golden paths green)
+
+- [x] **Developer Hub → 2.1.** `platform/charts/developer-hub-prereqs/values.yaml` pins `fast-1.9` and `startingCSV: rhdh-operator.v1.9.3`; 1.9 ended support 9 Nov 2026. 2.1 is GA 10 Nov 2026 (OpenShift 4.22 and 5.0). Migrate the channel, the Backstage custom resource, and the dynamic-plugin overlays pinned to Backstage `1.45.3` in `platform/charts/developer-hub/templates/configmap-dynamic-plugins.yaml`.
+
+What 2.1 changed (all in `platform/charts/developer-hub*`):
+- `fast-2.1` / `rhdh-operator.v2.1.1`. Backstage CR stays `rhdh.redhat.com/v1alpha5`. Hub image is RHEL 10, local database PostgreSQL 18 (15 before): no in-place upgrade, delete the `rhdh` namespace on an existing cluster (the catalog is rebuilt from GitLab and Keycloak).
+- No plugins in the hub image any more (`./dynamic-plugins/dist/...` is gone). Red Hat plugins: `oci://registry.access.redhat.com/rhdh/<name>:{{inherit}}` (digest from the operator's catalog index; escaped for Helm). Community plugins: `rhdh-plugin-export-overlays` builds for Backstage 1.54.9 (immobiliarelabs GitLab only has `bs_1.49.4__7.0.1`).
+- Sign-in: the OIDC provider is a dynamic plugin now (`backstage-plugin-auth-backend-module-oidc-provider`), and `preferredUsernameMatchingUserEntityName` no longer exists: resolver `emailMatchingUserEntityProfileEmail`.
+- Default entries ship their own `pluginConfig` with unset variables (`${GITLAB_HOST}`, `${OIDC_*}`), which fail backend startup. Our provider config moved into the plugin entries' `pluginConfig` (GitLab discovery provider renamed `default`).
+- Argo CD: community `argocd-backend` (API under `/api/backstage-community-argocd`) replaces the Roadie backend; Roadie scaffolder module kept for `argocd:create-resources`. Tekton 4.x: `module: Legacy` on the mount point.
+- The operator now creates default-deny NetworkPolicies in `rhdh` (egress 443/6443/DNS/DB only). Fine today because every integration goes through routes.
+- New default: Lightspeed (`intelligent-assistant`) plugins and a `lightspeed-core` sidecar are enabled. Unused in the demo; disable if pod resources matter.
+
+- [ ] Check in a browser: entity page tabs for a Quarkus app (Topology, CI/Tekton, CD/Argo CD, Image Registry/Quay, SonarQube card, GitLab), global header and application launcher. The SonarQube 1.3 frontend only ships a new-frontend-system plugin; its card could not be verified via API.
 
 ## Step 4: Quay 5.0
 
