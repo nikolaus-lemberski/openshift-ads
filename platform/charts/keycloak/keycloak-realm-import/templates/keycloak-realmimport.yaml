@@ -851,6 +851,9 @@ spec:
               claim.name: clientHost
               jsonType.label: String
         defaultClientScopes:
+          # Keycloak 26.6: the admin API only accepts tokens with the admin endpoint as audience
+          # (built-in scope kc-admin-api); the Developer Hub Keycloak org provider calls it.
+          - kc-admin-api
           - profile
           - roles
           - email
