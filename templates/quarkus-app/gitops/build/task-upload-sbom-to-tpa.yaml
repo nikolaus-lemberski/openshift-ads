@@ -87,12 +87,14 @@ spec:
         LABELS="${LABELS}&labels.dev=$(params.LABEL_DEV)"
         LABELS="${LABELS}&labels.component=$(params.LABEL_COMPONENT)"
 
+        # TPA 3.x (Trustify 0.6): upload is POST /api/v3/sbom; POST /api/v2/sbom
+        # is the deprecated analyze endpoint.
         echo "Uploading SBOM to TPA..."
-        echo "  URL: $(params.TPA_URL)/api/v2/sbom"
+        echo "  URL: $(params.TPA_URL)/api/v3/sbom"
         echo "  Labels: ${LABELS}"
 
         HTTP_CODE=$(curl -s -X POST \
-          "$(params.TPA_URL)/api/v2/sbom?${LABELS}" \
+          "$(params.TPA_URL)/api/v3/sbom?${LABELS}" \
           -H "Authorization: Bearer ${TOKEN}" \
           -H "Content-Type: application/json" \
           --data-binary "@${SBOM_FILE}" \

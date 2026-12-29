@@ -34,9 +34,9 @@ spec:
     repoURL: https://charts.openshift.io/
     targetRevision: {{ .Values.tpa.chartVersion | quote }}
     helm:
-      # The chart's values.schema.json $refs an external URL (kubernetes-json-schema), which
-      # Helm 4 (OpenShift GitOps 1.23+) refuses to resolve: "external schema $ref resolution is
-      # not supported".
+      # Chart 1.x $ref'd external URLs in values.schema.json, which Helm 4 (OpenShift GitOps
+      # 1.23+) refuses to resolve. 3.x uses urn: refs that Helm 4.3 skips with a warning; kept
+      # off because older Helm 4 releases in GitOps may still reject them.
       skipSchemaValidation: true
       valuesObject:
         appDomain: -{{ .Values.tpa.namespace }}.{{ include "app-of-apps.subdomain" . }}
