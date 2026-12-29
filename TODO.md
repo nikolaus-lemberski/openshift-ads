@@ -60,7 +60,14 @@ What 2.1 changed (all in `platform/charts/developer-hub*`):
 
 ## Step 6: Vault chart
 
-- [ ] **Vault off the 2022 manifest.** `platform/charts/vault/templates/ss-vault.yaml` and `dep-vault-agent-injector.yaml` pin `vault:1.12.3-ubi` and `vault-k8s:1.1.0-ubi` (rendered chart `vault-0.23.0`). Current certified tags are Vault `1.21.x-ubi` and injector `1.7.x-ubi`. Replace the frozen render with the HashiCorp chart (OpenShift mode, `-ubi` tags) or the certified operator. Re-test the auto-unseal cronjob, the setup job, and External Secrets.
+- [x] **Vault off the 2022 manifest.** The frozen `vault-0.23.0` render (`vault:1.12.3-ubi`, `vault-k8s:1.1.0-ubi`) is replaced by the HashiCorp chart `vault` 0.35.0 as a dependency (alias `hashicorp`, `fullnameOverride`/`nameOverride: vault`): OpenShift mode, standalone, file storage, `vault:2.2.3-ubi` (newer than the 1.21 planned; certified tag on registry.connect.redhat.com). The agent injector is dropped (nothing used it; secrets come through External Secrets). Own templates keep the route (the chart's needs a fixed host), the auth ServiceAccount, the auto-unseal CronJob and the setup Job.
+  - Vault 2.x changes checked: the new token requirement covers only `sys/rekey`, `sys/generate-root` and a DR endpoint (not `sys/unseal`); the IPC_LOCK requirement of 2.0.1 was dropped again in 2.0.2 (we run `disable_mlock`). `operator init -format=yaml` output is unchanged, so `unseal.sh` and the setup Job parse it as before (tested on a scratch 2.2.3 instance).
+  - In-place upgrade (keeps the PVC; a reinstall would lose the tokens other jobs wrote to Vault): the immutable StatefulSet fields match only with `nameOverride: vault` (the alias otherwise changes the selector label). The old `vault-internal` Service is not headless and must be deleted once (immutable `clusterIP`). The app does not prune, so delete the old injector resources (Deployment, Service, ServiceAccount, NetworkPolicy, ClusterRole/Binding, MutatingWebhookConfiguration) by hand. `updateStrategy: OnDelete`: delete `vault-0` to roll; postStart unsealed it, data intact.
+  - Verified: all 44 ExternalSecrets synced, auto-unseal CronJob healthy, `step6` golden path (push, tag-promote, validate, release-promote, all 4 environments Healthy).
+
+## Final check
+
+- [ ] **Fresh bootstrap of the whole platform.** Steps 2–6 were verified in place on one cluster (reinstalling Keycloak, RHDH, Quay and TPA namespaces; upgrading Vault). Run `bootstrap.sh` on a new cluster and one golden path (`test-app.sh`, `test-order.sh`) to confirm the combined state.
 
 ## Deferred
 
