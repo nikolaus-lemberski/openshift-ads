@@ -19,6 +19,23 @@ data:
       - package: oci://registry.access.redhat.com/rhdh/red-hat-developer-hub-backstage-plugin-quickstart:{{`{{inherit}}`}}
         disabled: true
 
+      # Sign-in: RHDH 2.x ships auth providers as dynamic plugins. The default entry expects
+      # OIDC_* variables and the email resolver; our config overrides it.
+      - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-auth-backend-module-oidc-provider:{{`{{inherit}}`}}
+        disabled: false
+        pluginConfig:
+          auth:
+            providers:
+              oidc:
+                production:
+                  prompt: login
+                  metadataUrl: https://{{ .Values.keycloak.host }}/realms/{{ .Values.keycloak.realm }}/.well-known/openid-configuration
+                  clientId: ${OAUTH_CLIENT_ID}
+                  clientSecret: ${OAUTH_CLIENT_SECRET}
+                  signIn:
+                    resolvers:
+                      - resolver: preferredUsernameMatchingUserEntityName
+
       # Kubernetes
       - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-kubernetes-backend:{{`{{inherit}}`}}
         disabled: false

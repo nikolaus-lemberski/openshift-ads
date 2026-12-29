@@ -17,16 +17,7 @@ data:
       session:
         secret: ${BACKEND_SECRET}
       environment: production
-      providers:
-        oidc:
-          production:
-            prompt: login
-            metadataUrl: https://{{ .Values.keycloak.host }}/realms/{{ .Values.keycloak.realm }}/.well-known/openid-configuration
-            clientId: ${OAUTH_CLIENT_ID}
-            clientSecret: ${OAUTH_CLIENT_SECRET}
-            signIn:
-              resolvers:
-                - resolver: preferredUsernameMatchingUserEntityName
+      # providers.oidc: pluginConfig of the OIDC auth module (configmap-dynamic-plugins.yaml)
     
     backend:
       baseUrl: https://{{ .Values.backstage.host }}
