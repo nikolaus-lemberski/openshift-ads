@@ -19,6 +19,8 @@ spec:
       {{- toYaml .Values.quay.component.objectstorage | nindent 6 }}
     - kind: redis
       {{- toYaml .Values.quay.component.redis | nindent 6 }}
+    - kind: cache
+      {{- toYaml .Values.quay.component.cache | nindent 6 }}
     - kind: tls
       {{- toYaml .Values.quay.component.tls | nindent 6 }}
     - kind: route

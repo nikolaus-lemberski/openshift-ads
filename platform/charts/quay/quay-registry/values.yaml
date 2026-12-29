@@ -24,6 +24,10 @@ quay:
       managed: true
     redis:
       managed: true
+    # Quay 5.0 component; the operator autofills it (following redis) when
+    # absent, so list it to keep Argo CD in sync.
+    cache:
+      managed: true
     tls:
       managed: true
     route:
