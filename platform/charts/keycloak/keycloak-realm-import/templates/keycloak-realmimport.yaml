@@ -1128,6 +1128,26 @@ spec:
           - offline_access
           - microprofile-jwt
     clientScopes:
+      # Keycloak 26.6 built-in scope. Defined here because Keycloak adds its built-in scopes only
+      # after the clients are imported, which drops the client references to it.
+      - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/kc-admin-api") }}
+        name: kc-admin-api
+        description: Grants access to the Keycloak Admin REST API by adding its required audience to the token
+        protocol: openid-connect
+        attributes:
+          include.in.token.scope: 'true'
+          display.on.consent.screen: 'false'
+          consent.screen.text: ''
+        protocolMappers:
+          - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/kc-admin-api/protocolMappers/admin-api-audience") }}
+            name: admin-api-audience
+            protocol: openid-connect
+            protocolMapper: oidc-admin-api-audience-mapper
+            consentRequired: false
+            config:
+              lightweight.claim: 'true'
+              introspection.token.claim: 'true'
+              access.token.claim: 'true'
       - id: {{ include "keycloak-realmimport.id" (list $ "clientScopes/web-origins") }}
         name: web-origins
         description: OpenID Connect scope for add allowed web origins to the access token
