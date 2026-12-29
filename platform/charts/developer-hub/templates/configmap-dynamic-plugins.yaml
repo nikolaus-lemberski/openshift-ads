@@ -63,6 +63,21 @@ data:
         disabled: false
       - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-catalog-backend-module-gitlab:{{`{{inherit}}`}}
         disabled: false
+        # RHDH 2.x: the default entry configures provider `default` with host ${GITLAB_HOST};
+        # override it here (plugin config beats the default, our schedule stays 5 min).
+        pluginConfig:
+          catalog:
+            providers:
+              gitlab:
+                default:
+                  host: {{ .Values.gitlab.host }}
+                  branch: main
+                  fallbackBranch: main
+                  entityFilename: catalog-info.yaml
+                  schedule:
+                    frequency: { minutes: 5 }
+                    timeout: { minutes: 3 }
+                    initialDelay: { seconds: 15 }
       - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab:bs_1.49.4__7.0.1'
         disabled: false
       - package: 'oci://ghcr.io/redhat-developer/rhdh-plugin-export-overlays/immobiliarelabs-backstage-plugin-gitlab-backend:bs_1.49.4__7.0.1'
