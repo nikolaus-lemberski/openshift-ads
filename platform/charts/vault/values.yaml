@@ -25,3 +25,38 @@ secrets:
     adminPassword: ""
   tpa:
     cliClientSecret: ""
+
+# HashiCorp Vault chart (dependency alias "hashicorp"). Standalone server with file storage on a
+# 10Gi PVC, no agent injector (workloads get secrets through External Secrets). The setup Job and
+# the auto-unseal CronJob exec into vault-0, so the names must stay vault / vault-0.
+hashicorp:
+  fullnameOverride: vault
+  global:
+    openshift: true
+  injector:
+    enabled: false
+  server:
+    image:
+      repository: registry.connect.redhat.com/hashicorp/vault
+      tag: 2.2.3-ubi
+    dataStorage:
+      size: 10Gi
+    standalone:
+      enabled: true
+      config: |
+        disable_mlock = true
+        ui = true
+
+        listener "tcp" {
+          tls_disable = 1
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+        storage "file" {
+          path = "/vault/data"
+        }
+    # Unseal on (re)start with the keys the auto-unseal CronJob stored on the PVC at first init.
+    postStart:
+      - /bin/sh
+      - -c
+      - cat /vault/data/unseal.sh 2>/dev/null && sh /vault/data/unseal.sh || echo "First initialization..."

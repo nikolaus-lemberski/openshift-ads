@@ -6,11 +6,6 @@ spec:
     namespace: {{ .Values.vault.namespace }}
     server: https://kubernetes.default.svc
   project: default
-  ignoreDifferences:
-    - group: admissionregistration.k8s.io
-      kind: MutatingWebhookConfiguration
-      jqPathExpressions:
-        - '.webhooks[]?.clientConfig.caBundle'
   source:
 {{ include "app-of-apps.source" (list . "vault") | indent 4 }}
     helm:

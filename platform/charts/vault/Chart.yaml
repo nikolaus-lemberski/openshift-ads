@@ -5,3 +5,10 @@ type: application
 
 version: 0.1.0
 appVersion: 0.1.16
+# Vault server from the HashiCorp chart (OpenShift mode, certified -ubi image); the templates here
+# add the auth ServiceAccount, the route, the auto-unseal CronJob and the setup Job.
+dependencies:
+  - name: vault
+    alias: hashicorp
+    version: 0.35.0
+    repository: https://helm.releases.hashicorp.com
