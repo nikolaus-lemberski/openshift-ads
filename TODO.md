@@ -47,7 +47,9 @@ What 2.1 changed (all in `platform/charts/developer-hub*`):
 
 ## Step 4: Quay 5.0
 
-- [ ] **Quay → `stable-5` (5.0).** Channel is `stable-3.13` (`platform/charts/quay/quay-operator/values.yaml`); 3.13 ended support 1 Apr 2026 and is not tested on OpenShift 4.22. Quay 5.0 is GA 23 Nov 2026, full support through Nov 2027. Not a channel-only edit: update the `QuayRegistry` config bundle for 5.0. Verify the Quay config job, org/robot setup and image push from the pipeline.
+- [x] **Quay → `stable-5.0` (5.0.1).** Channel is named `stable-5.0` (not `stable-5`). Config bundle needed no changes; the one CR change is the new `cache` component, which the operator autofills (following `redis`), so it is listed in `quay-registry.yaml` to keep Argo CD in sync. 5.0 also creates NetworkPolicies for every managed component (default-deny in `quay-registry`); config job, NooBaa storage, pipeline push, RHDH proxy and the ACS integration all work with them.
+  - Upgrade path: the 5.0.1 CSV has `olm.skipRange: >=3.18.0 <5.0.1`, so a running 3.13 cannot switch channel in place. Tested by deleting the `quay` Argo app, the 3.13 CSV and namespace `quay-registry`; the root app reinstalled it. The config job writes a new admin token to Vault (`quay/token`), RHDH picked it up without a restart; push secrets and ACS use user/password (unchanged). Images of apps built before the reinstall are gone.
+  - Verified: `step4` golden path (push 10/10 tasks, tag-promote, validate, release-promote, all 4 environments Healthy).
 
 ## Step 5: Trusted Profile Analyzer 3.1.3
 
