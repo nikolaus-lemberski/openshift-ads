@@ -31,6 +31,7 @@ secrets:
 # the auto-unseal CronJob exec into vault-0, so the names must stay vault / vault-0.
 hashicorp:
   fullnameOverride: vault
+  nameOverride: vault
   global:
     openshift: true
   injector:
