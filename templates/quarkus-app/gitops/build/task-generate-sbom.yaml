@@ -102,7 +102,7 @@ spec:
 
         echo "SBOM written to $(params.SBOM_OUTPUT_PATH)"
     - name: verify
-      image: registry.access.redhat.com/ubi9:latest
+      image: registry.access.redhat.com/ubi9/ubi:9.9-1798025677
       workingDir: $(workspaces.source.path)
       script: |
         #!/usr/bin/env bash
@@ -133,7 +133,10 @@ spec:
       # image in Quay, instead of the unsigned, deprecated `cosign attach sbom`. Keyless: Fulcio
       # issues a short-lived certificate for this pipeline's ServiceAccount (projected token,
       # issuer https://kubernetes.default.svc), the signature is logged in Rekor.
-      image: registry.redhat.io/rhtas/cosign-rhel9:1.3.2
+      # cosign v3 (RHTAS 1.5). Legacy attestation format (.att tag) on purpose: Tekton Chains
+      # writes the same format and Conforma reads both, so v3's new bundle format and
+      # TUF signing config stay off and the service URLs are passed explicitly.
+      image: registry.redhat.io/rhtas/cosign-rhel9:1.5.2
       workingDir: $(workspaces.source.path)
       volumeMounts:
         - name: sigstore-token
@@ -147,6 +150,8 @@ spec:
         cosign initialize --mirror="$(params.TUF_URL)" --root="$(params.TUF_URL)/root.json"
 
         cosign attest --yes \
+          --new-bundle-format=false \
+          --use-signing-config=false \
           --type cyclonedx \
           --predicate "$(params.SBOM_OUTPUT_PATH)" \
           --identity-token "$(cat /var/run/sigstore/token)" \
@@ -156,6 +161,7 @@ spec:
 
         # fail if the attestation can't be verified for this pipeline's identity
         cosign verify-attestation \
+          --new-bundle-format=false \
           --type cyclonedx \
           --certificate-identity "$(params.SIGNER_IDENTITY)" \
           --certificate-oidc-issuer https://kubernetes.default.svc \

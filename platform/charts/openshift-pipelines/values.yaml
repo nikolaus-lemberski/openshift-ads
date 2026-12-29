@@ -1,7 +1,7 @@
 nameOverride: ""
 
 subscription:
-  channel: ""
+  channel: latest
   installPlanApproval: Automatic
   name: openshift-pipelines-operator-rh
   source: redhat-operators

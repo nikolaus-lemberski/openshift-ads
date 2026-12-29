@@ -16,7 +16,7 @@ spec:
           - |
             set -x
             ansible-playbook -i localhost /scripts/playbook.yaml
-        image: quay.io/agnosticd/ee-multicloud:latest
+        image: quay.io/agnosticd/ee-multicloud@sha256:a2658472d71faa1d27eecfa9bb78b95300923ada98a5d2f49971cc80e75acb4f
         volumeMounts:
           - mountPath: /scripts
             name: init-gitlab-vol

@@ -37,7 +37,7 @@ spec:
       emptyDir: {}
   steps:
     - name: scan
-      image: registry.access.redhat.com/ubi9-minimal:latest
+      image: registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985
       env:
         - name: ROX_API_TOKEN
           valueFrom:
@@ -69,7 +69,7 @@ spec:
 
         echo "ACS image scan completed for $(params.IMAGE)" >&2
     - name: summary
-      image: registry.access.redhat.com/ubi9:latest
+      image: registry.access.redhat.com/ubi9/ubi:9.9-1798025677
       volumeMounts:
         - name: scan-output
           mountPath: /tmp/scan-output
@@ -101,7 +101,7 @@ spec:
         print(json.dumps(result))
         " > $(results.SCAN_OUTPUT.path)
     - name: report
-      image: registry.access.redhat.com/ubi9-minimal:latest
+      image: registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985
       volumeMounts:
         - name: scan-output
           mountPath: /tmp/scan-output

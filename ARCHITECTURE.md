@@ -99,7 +99,7 @@ No pipeline: the database is declarative. Day-2 changes are commits to `database
 
 | Step | Action | Result |
 |---|---|---|
-| `fetch-source` | `fetch:template` from `source/` | Quarkus app, `Containerfile`, `catalog-info.yaml` (Component and API `<name>-api`, definition from the dev app's `/q/openapi`), TechDocs |
+| `fetch-source` | `fetch:template` from `source/` | Red Hat build of Quarkus app (BOM `com.redhat.quarkus.platform`, Red Hat GA Maven repo), `Containerfile`, `catalog-info.yaml` (Component and API `<name>-api`, definition from the dev app's `/q/openapi`), TechDocs |
 | `fetch-gitops` | `fetch:template` from `gitops/` | `argocd/` (4 Applications), `build/` (pipelines, tasks, triggers, secrets), `app/` (Helm chart + values per environment) |
 | `publish-source`, `publish-gitops` | `publish:gitlab` | `<group>/<name>` and `<group>/<name>-gitops` |
 | `argocd` | `argocd:create-resources` | `<name>-bootstrap` in `rhdh-gitops`, which creates `<name>-build`, `-dev`, `-preprod`, `-prod` |
@@ -433,13 +433,14 @@ What a production setup would do differently; worth saying in customer conversat
 |---|---|
 | Build, Sonar | `registry.access.redhat.com/ubi9/openjdk-21:1.24` |
 | Runtime base | `registry.access.redhat.com/ubi9/openjdk-21-runtime:1.24` |
-| cosign | `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` |
+| cosign (v3, legacy attestation format) | `registry.redhat.io/rhtas/cosign-rhel9:1.5.2` |
 | Conforma | `registry.redhat.io/rhtas/ec-rhel9:0.9` |
 | gitsign | `registry.redhat.io/rhtas/gitsign-rhel9:1.5.2` |
 | syft (Technology Preview) | `registry.redhat.io/rh-syft-tech-preview/syft-rhel9:1.29.0` |
 | roxctl | downloaded from Central per run (`roxctl-linux-<arch>`) |
 | helm + git (ACS deployment check) | `registry.redhat.io/openshift-gitops-1/argocd-rhel9:v1.23.0` |
 | oc, git, curl, jq | `registry.redhat.io/openshift4/ose-cli-rhel9:v4.22`, `ose-tools-rhel9:v4.22` |
+| Shell and Python steps | `registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985`, `ubi9/ubi:9.9-1798025677` (Python) |
 
 ## 6. Secrets
 

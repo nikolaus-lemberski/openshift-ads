@@ -92,7 +92,7 @@ spec:
 
         echo "Conforma validation passed"
     - name: summary
-      image: registry.access.redhat.com/ubi9-minimal:latest
+      image: registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985
       volumeMounts:
         - name: ec-output
           mountPath: /tmp/ec-output
@@ -100,7 +100,7 @@ spec:
         #!/usr/bin/env bash
         cat /tmp/ec-output/result.txt
     - name: report
-      image: registry.access.redhat.com/ubi9:latest
+      image: registry.access.redhat.com/ubi9/ubi:9.9-1798025677
       volumeMounts:
         - name: ec-output
           mountPath: /tmp/ec-output

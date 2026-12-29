@@ -16,7 +16,7 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: sa-token-writer
-          image: quay.io/agnosticd/ee-multicloud:latest
+          image: quay.io/agnosticd/ee-multicloud@sha256:a2658472d71faa1d27eecfa9bb78b95300923ada98a5d2f49971cc80e75acb4f
           command:
             - ansible-playbook
             - /playbook/playbook.yaml

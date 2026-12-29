@@ -46,7 +46,7 @@ spec:
     - name: source
   steps:
     - name: upload-sbom
-      image: registry.access.redhat.com/ubi9-minimal:latest
+      image: registry.access.redhat.com/ubi9/ubi-minimal:9.9-1798010985
       workingDir: $(workspaces.source.path)
       env:
         - name: CLIENT_ID
