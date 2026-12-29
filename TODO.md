@@ -16,15 +16,17 @@ Work through the steps in order. After each step: fresh bootstrap on a new clust
 
 - [x] **Pin or replace `quay.io/agnosticd/ee-multicloud:latest`.** Ansible setup jobs for Vault, GitLab, Quay, and the Developer Hub token. Floating, not a product image. Pinned to the manifest-list digest (all five jobs run Ansible playbooks; `ose-tools` would mean rewriting them).
 
-## Step 2: Keycloak 26.6 + PostgreSQL 16 (together)
+## Step 2: Keycloak 26.6 + PostgreSQL 16 (done 29 Dec 2026, verified: dev1 login to OpenShift and Developer Hub, golden path all green)
 
 Keycloak goes first among the big upgrades because OpenShift OAuth, Developer Hub, TPA, RHTAS and Vault all log in through it.
 
-- [ ] **Keycloak operator → `stable-v26` (26.6).** Channel is `stable-v24` (`platform/charts/keycloak/keycloak-operator/values.yaml`); 24 ended support 13 May 2025. Custom resource is already `k8s.keycloak.org/v2alpha1`; check `hostname`, `http` and `db` fields against 26.6.
+- [x] **Keycloak operator → `stable-v26` (26.6).** Channel is `stable-v24` (`platform/charts/keycloak/keycloak-operator/values.yaml`); 24 ended support 13 May 2025. Custom resource is already `k8s.keycloak.org/v2alpha1`; Done: `stable-v26` (26.6.10), hostname v2 (`hostname: https://<host>`, no `adminUrl`/`strict`), `proxy.headers: xforwarded`.
 
-- [ ] **Keycloak database → `registry.redhat.io/rhel9/postgresql-16`.** `platform/charts/keycloak/keycloak-db/values.yaml` uses `rhel8/postgresql-12:1` (upstream EOL). Fresh install, no data migration needed. Follow how Trusted Profile Analyzer already uses PostgreSQL 16. Stop committing the database password `keycloak`.
+- [x] **Keycloak database → `registry.redhat.io/rhel9/postgresql-16`.** `platform/charts/keycloak/keycloak-db/values.yaml` uses `rhel8/postgresql-12:1` (upstream EOL). Fresh install, no data migration needed. Follow how Trusted Profile Analyzer already uses PostgreSQL 16. Done: `rhel9/postgresql-16:9.9-1798090327`; the password is derived from `common.password` in app-of-apps.
 
-- [ ] Verify all Keycloak consumers: OpenShift console login and logout (`openshift-oauth`), Developer Hub login, TPA (`wait-for-keycloak`), RHTAS OIDC, Vault.
+- [x] Verify all Keycloak consumers: OpenShift console login and logout (`openshift-oauth`), Developer Hub login, TPA (`wait-for-keycloak`), RHTAS OIDC, Vault.
+
+Note: not an in-place upgrade. PostgreSQL 16 cannot start on the PG12 data directory, so an existing cluster needs the `rhdh-keycloak` namespace deleted (Argo CD recreates it; client secrets and realm object ids are deterministic, so consumers keep working). After that, restart the TPA `server` deployment: it caches the old realm's signing keys and answers uploads with 401. A fresh bootstrap needs none of this.
 
 ## Step 3: Developer Hub 2.1
 
