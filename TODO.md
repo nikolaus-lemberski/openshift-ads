@@ -1,0 +1,65 @@
+# TODO
+
+Plan from the Red Hat component and version review of 28 Dec 2026. Demo cluster target is OpenShift 4.22, which is still a supported generation. Do not move `ose-cli` / `ose-tools` ahead of that cluster.
+
+Work through the steps in order. After each step: fresh bootstrap on a new cluster, then a full golden-path pipeline run (build, sign, SBOM, ACS, Conforma, TPA upload, deploy) before starting the next step.
+
+## Step 1: Quick wins (done 29 Dec 2026, verified: push, tag-promote, validate, release-promote all green)
+
+- [x] **Pin the Pipelines channel.** `platform/charts/openshift-pipelines/values.yaml` sets `channel: ""`, and the subscription template always renders it. Set `latest` so Pipelines tracks 1.25 the same way GitOps uses `latest`.
+
+- [x] **Quarkus golden path → Red Hat build of Quarkus.** `templates/quarkus-app/source/pom.xml` uses community `io.quarkus.platform:quarkus-bom:3.27.6` (community LTS ended 24 Sep 2026). Switch to `com.redhat.quarkus.platform:quarkus-bom:3.40.1.SP1`. Build and runtime images are already `ubi9/openjdk-21`; switch the BOM, not the base image. Check whether the build needs the Red Hat Maven repository (`maven.repository.redhat.com/ga`) added.
+
+- [x] **Align cosign with Trusted Artifact Signer 1.5.** Tasks pin `registry.redhat.io/rhtas/cosign-rhel9:1.3.2` (`task-generate-sbom.yaml`, `task-wait-for-attestation.yaml`) because that image is cosign v2; the 1.5 operator (channel `stable`, 1.5.3) dropped the CLI server. gitsign is already `1.5.2`. Done with `cosign-rhel9:1.5.2` (no 1.5.3 image exists; same as gitsign). It is cosign v3: `--new-bundle-format=false` (and `--use-signing-config=false` on attest) keep the legacy `.att` format that Chains writes and Conforma reads.
+
+- [x] **Stop using `:latest` on UBI.** Pipeline tasks and setup jobs use `ubi9-minimal:latest`, `ubi9:latest`, and `ubi9/ubi-minimal:latest`. Pinned `ubi9/ubi-minimal:9.9-1798010985`; the three Python steps use `ubi9/ubi:9.9-1798025677` (ubi-minimal has no Python).
+
+- [x] **Pin or replace `quay.io/agnosticd/ee-multicloud:latest`.** Ansible setup jobs for Vault, GitLab, Quay, and the Developer Hub token. Floating, not a product image. Pinned to the manifest-list digest (all five jobs run Ansible playbooks; `ose-tools` would mean rewriting them).
+
+## Step 2: Keycloak 26.6 + PostgreSQL 16 (together)
+
+Keycloak goes first among the big upgrades because OpenShift OAuth, Developer Hub, TPA, RHTAS and Vault all log in through it.
+
+- [ ] **Keycloak operator → `stable-v26` (26.6).** Channel is `stable-v24` (`platform/charts/keycloak/keycloak-operator/values.yaml`); 24 ended support 13 May 2025. Custom resource is already `k8s.keycloak.org/v2alpha1`; check `hostname`, `http` and `db` fields against 26.6.
+
+- [ ] **Keycloak database → `registry.redhat.io/rhel9/postgresql-16`.** `platform/charts/keycloak/keycloak-db/values.yaml` uses `rhel8/postgresql-12:1` (upstream EOL). Fresh install, no data migration needed. Follow how Trusted Profile Analyzer already uses PostgreSQL 16. Stop committing the database password `keycloak`.
+
+- [ ] Verify all Keycloak consumers: OpenShift console login and logout (`openshift-oauth`), Developer Hub login, TPA (`wait-for-keycloak`), RHTAS OIDC, Vault.
+
+## Step 3: Developer Hub 2.1
+
+- [ ] **Developer Hub → 2.1.** `platform/charts/developer-hub-prereqs/values.yaml` pins `fast-1.9` and `startingCSV: rhdh-operator.v1.9.3`; 1.9 ended support 9 Nov 2026. 2.1 is GA 10 Nov 2026 (OpenShift 4.22 and 5.0). Migrate the channel, the Backstage custom resource, and the dynamic-plugin overlays pinned to Backstage `1.45.3` in `platform/charts/developer-hub/templates/configmap-dynamic-plugins.yaml`.
+
+## Step 4: Quay 5.0
+
+- [ ] **Quay → `stable-5` (5.0).** Channel is `stable-3.13` (`platform/charts/quay/quay-operator/values.yaml`); 3.13 ended support 1 Apr 2026 and is not tested on OpenShift 4.22. Quay 5.0 is GA 23 Nov 2026, full support through Nov 2027. Not a channel-only edit: update the `QuayRegistry` config bundle for 5.0. Verify the Quay config job, org/robot setup and image push from the pipeline.
+
+## Step 5: Trusted Profile Analyzer 3.1.3
+
+- [ ] **TPA chart 1.2.6 → 3.1.3.** `platform/charts/app-of-apps/values.yaml` (`tpa.chartVersion`). Two major versions: rework the values and the SBOM upload task (`task-upload-sbom-to-tpa.yaml`).
+
+## Step 6: Vault chart
+
+- [ ] **Vault off the 2022 manifest.** `platform/charts/vault/templates/ss-vault.yaml` and `dep-vault-agent-injector.yaml` pin `vault:1.12.3-ubi` and `vault-k8s:1.1.0-ubi` (rendered chart `vault-0.23.0`). Current certified tags are Vault `1.21.x-ubi` and injector `1.7.x-ubi`. Replace the frozen render with the HashiCorp chart (OpenShift mode, `-ubi` tags) or the certified operator. Re-test the auto-unseal cronjob, the setup job, and External Secrets.
+
+## Deferred
+
+- [ ] **Drop `NODE_TLS_REJECT_UNAUTHORIZED=0`** on the Developer Hub pod (`platform/charts/developer-hub/templates/backstage-cr.yaml`). It turns off TLS verification for the whole hub. Try it as its own experiment after Step 3; plugins calling internal services over service-CA certificates may break.
+
+- [ ] **Recheck the syft tag before each demo.** `registry.redhat.io/rh-syft-tech-preview/syft-rhel9:1.29.0` is the right registry and still Technology Preview. Do not swap in upstream syft.
+
+- [ ] **GitLab images.** `quay.io/redhat-gpte/gitlab:17.4.1` and `quay.io/redhat-gpte/gitlab-postgresql:14` (`platform/charts/gitlab/`). Training images; PostgreSQL 14 is upstream EOL. Bump the GPTE images or move the database to `rhel9/postgresql-16`. Database password `passw0rd` is in Git.
+
+- [ ] **SonarQube image and database.** `quay.io/kenmoini/sonarqube:34b8fd8` (personal image, no version) on untagged `rhel8/postgresql-15` (`platform/charts/sonarqube/values.yaml`). Move the database to `rhel9/postgresql-16:1` and pin a SonarQube LTS release on UBI.
+
+## Leave as-is
+
+- OpenShift GitOps operator channel `latest`, task image `openshift-gitops-1/argocd-rhel9:v1.23.0`.
+- `ose-cli-rhel9:v4.22` and `ose-tools-rhel9:v4.22`. Match the 4.22 demo cluster.
+- `pipelines-git-init-rhel9:v1.25.0`.
+- OpenShift Data Foundation: empty channel means the catalog default.
+- External Secrets Operator: `redhat-operators`, `stable-v1`.
+- Advanced Cluster Security: channel `stable` (floats to 5.0, current full support).
+- Trusted Artifact Signer operator: channel `stable`.
+- `rhel9/redis-7:9.9-1797956864`.
+- CloudNativePG on `certified-operators`, images `ghcr.io/cloudnative-pg/postgresql` 16/17/18. Documented exception. No Red Hat PostgreSQL operator. Crunchy is also only certified and would be a rewrite.
