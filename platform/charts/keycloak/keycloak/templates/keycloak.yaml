@@ -23,7 +23,9 @@ spec:
     enabled: {{ .Values.ingress.enabled }}
   http:
     httpEnabled: true
+  # Hostname v2 (Keycloak 25+): a full URL sets frontend and admin URL; the edge Route
+  # terminates TLS and forwards X-Forwarded-* headers.
   hostname:
-    hostname: {{ include "keycloak.hostname" . }}
-    strict: false
-    adminUrl: https://{{ include "keycloak.hostname" . }}
+    hostname: https://{{ include "keycloak.hostname" . }}
+  proxy:
+    headers: xforwarded

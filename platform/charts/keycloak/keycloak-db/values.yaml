@@ -4,9 +4,9 @@ fullnameOverride: ""
 replicaCount: 1
 
 image:
-  repository: registry.redhat.io/rhel8/postgresql-12
+  repository: registry.redhat.io/rhel9/postgresql-16
   pullPolicy: IfNotPresent
-  tag: "1"
+  tag: "9.9-1798090327"
 
 podSecurityContext: 
   runAsNonRoot: true
@@ -57,7 +57,7 @@ serviceAccount:
 
 pgsql:
   user: keycloak
-  password: keycloak
+  password: ""   # required; app-of-apps derives it from common.password
   database: keycloak
 
 persistence:
