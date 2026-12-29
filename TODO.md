@@ -53,7 +53,10 @@ What 2.1 changed (all in `platform/charts/developer-hub*`):
 
 ## Step 5: Trusted Profile Analyzer 3.1.3
 
-- [ ] **TPA chart 1.2.6 → 3.1.3.** `platform/charts/app-of-apps/values.yaml` (`tpa.chartVersion`). Two major versions: rework the values and the SBOM upload task (`task-upload-sbom-to-tpa.yaml`).
+- [x] **TPA chart 1.2.6 → 3.1.3.** `tpa.chartVersion: "3.1.3"` (TPA 3.1, image `rhtpa/rhtpa-rhel10`, built from Trustify 0.6.z). Chart values carried over unchanged; the DB/importer init jobs now run `trustd db provision` instead of psql (default `initialization.mode: trustd`). Helm schema validation stays skipped (3.x uses `urn:` refs, which Helm 4.3 tolerates with warnings).
+  - API break: in 3.x `POST /api/v2/sbom` is the deprecated *analyze* endpoint; upload moved to `POST /api/v3/sbom` (`task-upload-sbom-to-tpa.yaml`). Response and UI link `/sboms/<urn:uuid:…>` unchanged; labels stored. Importer API is under `/api/v3/importer`.
+  - In-place upgrade of a populated instance works but is slow: `migrate-db` re-processes all imported documents (~240k after a few hours of CSAF/CVE/OSV import; ~100/s and falling with the 250m CPU limit on `tpa-postgresql`, ETA > 30 min). Tested instead by deleting both TPA apps and the namespace. Gotcha: deleting the app while an Argo hook Job runs leaves `argocd.argoproj.io/hook-finalizer` on the Job and the namespace stuck in Terminating; remove the finalizer.
+  - Verified: `step5` golden path (push 10/10 incl. upload HTTP 201, tag-promote, validate, release-promote, all 4 environments Healthy).
 
 ## Step 6: Vault chart
 
