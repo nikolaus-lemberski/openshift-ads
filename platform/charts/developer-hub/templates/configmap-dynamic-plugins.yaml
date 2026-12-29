@@ -32,9 +32,11 @@ data:
                   metadataUrl: https://{{ .Values.keycloak.host }}/realms/{{ .Values.keycloak.realm }}/.well-known/openid-configuration
                   clientId: ${OAUTH_CLIENT_ID}
                   clientSecret: ${OAUTH_CLIENT_SECRET}
+                  # preferredUsernameMatchingUserEntityName was RHDH 1.x only; the upstream module
+                  # matches the email synced from Keycloak into the catalog (spec.profile.email).
                   signIn:
                     resolvers:
-                      - resolver: preferredUsernameMatchingUserEntityName
+                      - resolver: emailMatchingUserEntityProfileEmail
 
       # Kubernetes
       - package: oci://registry.access.redhat.com/rhdh/backstage-plugin-kubernetes-backend:{{`{{inherit}}`}}
