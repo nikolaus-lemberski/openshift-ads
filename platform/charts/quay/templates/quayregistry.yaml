@@ -1,0 +1,65 @@
+# Quay registry. The operator manages every component except autoscaling, mirroring and monitoring;
+# object storage comes from the ODF Multicloud Object Gateway (noobaa-status-job.yaml waits for it).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: quay-config-bundle
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+stringData:
+  config.yaml: |-
+    REGISTRY_TITLE: RHDH Quay
+    SERVER_HOSTNAME: {{ required "host is required" .Values.host }}
+    EXTERNAL_TLS_TERMINATION: true
+    CREATE_PRIVATE_REPO_ON_PUSH: false
+    SUPER_USERS:
+    - {{ .Values.adminUser }}
+    FEATURE_USER_INITIALIZE: true
+---
+apiVersion: quay.redhat.com/v1
+kind: QuayRegistry
+metadata:
+  name: quay
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  configBundleSecret: quay-config-bundle
+  components:
+    - kind: postgres
+      managed: true
+      overrides:
+        resources:
+          requests:
+            cpu: 125m
+            memory: 1Gi
+    # Clair scans pushed images; the RHDH Quay plugin shows its results (the pipelines gate on ACS).
+    - kind: clairpostgres
+      managed: true
+    - kind: objectstorage
+      managed: true
+    - kind: redis
+      managed: true
+    # Quay 5.0 component; the operator fills it in (following redis) when absent, so list it to
+    # keep Argo CD in sync.
+    - kind: cache
+      managed: true
+    - kind: tls
+      managed: true
+    - kind: route
+      managed: true
+    - kind: clair
+      managed: true
+    - kind: horizontalpodautoscaler
+      managed: false
+    - kind: mirror
+      managed: false
+    - kind: monitoring
+      managed: false
+    - kind: quay
+      managed: true
+      overrides:
+        resources:
+          requests:
+            cpu: 125m
+            memory: 1Gi

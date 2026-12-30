@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: acs-image-check-secured
+  name: acs-image-check
   namespace: ${{ values.namespace }}
   annotations:
     task.results.format: application/json

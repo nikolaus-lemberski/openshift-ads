@@ -1,10 +1,8 @@
 apiVersion: v2
-name: hashicorp-vault
-description: A Helm chart to deploy Vault resources for Kubernetes
+name: vault
+description: HashiCorp Vault (standalone, file storage) with auto-unseal, the Kubernetes auth method and the initial secrets
 type: application
-
 version: 0.1.0
-appVersion: 0.1.16
 # Vault server from the HashiCorp chart (OpenShift mode, certified -ubi image); the templates here
 # add the auth ServiceAccount, the route, the auto-unseal CronJob and the setup Job.
 dependencies:

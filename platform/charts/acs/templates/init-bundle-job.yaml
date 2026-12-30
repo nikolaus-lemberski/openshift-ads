@@ -1,0 +1,87 @@
+# Init bundle: the certificates the SecuredCluster (wave 4) uses to connect to Central. Central
+# issues them through its API, so a Job fetches the bundle and applies its Secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: init-bundle-generator
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: init-bundle-generator
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: init-bundle-generator
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+subjects:
+  - kind: ServiceAccount
+    name: init-bundle-generator
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: Role
+  name: init-bundle-generator
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: init-bundle-generator
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  template:
+    spec:
+      serviceAccountName: init-bundle-generator
+      restartPolicy: OnFailure
+      containers:
+        - name: init-bundle
+          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
+          env:
+            - name: CENTRAL
+              value: https://central.{{ .Release.Namespace }}.svc:443
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: central-admin-password
+                  key: password
+            - name: BUNDLE_NAME
+              value: {{ .Values.clusterName | quote }}
+            - name: NAMESPACE
+              value: {{ .Release.Namespace }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              echo "Waiting for Central..."
+              until curl -sk "$CENTRAL/v1/ping"; do sleep 10; done
+
+              EXISTING=$(curl -sk -u "admin:${ADMIN_PASSWORD}" "$CENTRAL/v1/cluster-init/init-bundles" | \
+                python3 -c "import sys,json; bundles=json.load(sys.stdin).get('items',[]); print('exists' if any(b['name']=='$BUNDLE_NAME' for b in bundles) else 'none')" 2>/dev/null)
+              if [ "$EXISTING" = "exists" ]; then
+                echo "Init bundle '$BUNDLE_NAME' already exists, skipping"
+                exit 0
+              fi
+
+              BUNDLE=$(curl -sk -u "admin:${ADMIN_PASSWORD}" \
+                -X POST "$CENTRAL/v1/cluster-init/init-bundles" \
+                -H "Content-Type: application/json" \
+                -d "{\"name\":\"$BUNDLE_NAME\"}")
+              echo "$BUNDLE" | python3 -c "import sys,json,base64; print(base64.b64decode(json.load(sys.stdin)['kubectlBundle']).decode())" \
+                | oc apply -n "$NAMESPACE" -f -
+              echo "Init bundle applied"

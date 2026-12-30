@@ -148,8 +148,7 @@ produced.
 All pipelines, tasks and triggers live in the **GitOps repo** (`build/`), not in the source repo:
 the platform team owns them, the app team can't change what runs. They run in `<name>-dev` as the
 operator-managed `pipeline` ServiceAccount. The cluster tasks `git-clone` and `buildah` come from
-`openshift-pipelines` (cluster resolver); all other tasks are namespaced copies with the suffix
-`-secured`.
+`openshift-pipelines` (cluster resolver); all other tasks are namespaced copies in `build/`.
 
 ### 3.1 Triggers
 

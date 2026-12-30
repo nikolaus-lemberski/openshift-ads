@@ -10,18 +10,6 @@ spec:
 {{ include "app-of-apps.source" (list . "openshift-pipelines") | indent 4 }}
     helm:
       valuesObject:
-        subscription:
-          source: {{ include "app-of-apps.operatorSource" . }}
         rhtas:
           namespace: {{ .Values.rhtas.namespace }}
-  syncPolicy:
-    automated: {}
-    retry:
-      backoff:
-        duration: 5s
-        factor: 2
-        maxDuration: 3m0s
-      limit: 2
-    syncOptions:
-      - CreateNamespace=false
-      - RespectIgnoreDifferences=true
+{{ include "app-of-apps.syncPolicy" . | indent 2 }}

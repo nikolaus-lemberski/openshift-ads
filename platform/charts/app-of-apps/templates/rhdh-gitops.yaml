@@ -11,6 +11,5 @@ spec:
 {{ include "app-of-apps.source" (list . "rhdh-gitops") | indent 4 }}
     helm:
       valuesObject:
-        nameOverride: {{ .Values.rhdhGitops.name }}
         password: {{ .Values.common.password | quote }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

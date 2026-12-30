@@ -49,18 +49,15 @@ spec:
               CONDITIONS=$(curl -sf -u "${SONAR_AUTH}" \
                 "${SONAR_URL}/api/qualitygates/show?name=Acme")
 
-              for METRIC in new_coverage; do
-                COND_ID=$(echo "${CONDITIONS}" | grep -o "\"id\":\"[^\"]*\",\"metric\":\"${METRIC}\"" | grep -o '"id":"[^"]*"' | grep -o '[a-f0-9-]\{36\}')
-                if [ -n "${COND_ID}" ]; then
-                  echo "  Removing ${METRIC} (${COND_ID})..."
-                  curl -sf -u "${SONAR_AUTH}" \
-                    -X POST "${SONAR_URL}/api/qualitygates/delete_condition" \
-                    -d "id=${COND_ID}" || true
-                fi
-              done
+              COND_ID=$(echo "${CONDITIONS}" | grep -o '"id":"[^"]*","metric":"new_coverage"' | grep -o '[a-f0-9-]\{36\}')
+              if [ -n "${COND_ID}" ]; then
+                curl -sf -u "${SONAR_AUTH}" \
+                  -X POST "${SONAR_URL}/api/qualitygates/delete_condition" \
+                  -d "id=${COND_ID}" || true
+              fi
 
-              # Add custom conditions if not already present
-              # Use overall metrics (not new code) so they work on first scan
+              # Add the conditions; an error means it already exists. The overall-code metrics
+              # (violations, ratings) also gate the first scan, when there is no "new code" yet.
               echo "Ensuring conditions are set..."
               for CONDITION in \
                 "metric=new_reliability_rating&op=GT&error=1" \

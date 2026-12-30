@@ -1,7 +1,5 @@
-nameOverride: vault
-
 kubernetes:
-  apiserver:
+  apiserver: ""     # required: API server URL, for Vault's Kubernetes auth method
 
 vault:
   auth:
@@ -21,14 +19,12 @@ secrets:
     postgresqlPassword: ""
   common:
     password: ""
-  sonarqube:
-    adminPassword: ""
   tpa:
     cliClientSecret: ""
 
 # HashiCorp Vault chart (dependency alias "hashicorp"). Standalone server with file storage on a
-# 10Gi PVC, no agent injector (workloads get secrets through External Secrets). The setup Job and
-# the auto-unseal CronJob exec into vault-0, so the names must stay vault / vault-0.
+# 10Gi PVC, no agent injector (workloads get secrets through External Secrets). The setup jobs of
+# this and other charts exec into vault-0, so the names must stay vault / vault-0.
 hashicorp:
   fullnameOverride: vault
   nameOverride: vault

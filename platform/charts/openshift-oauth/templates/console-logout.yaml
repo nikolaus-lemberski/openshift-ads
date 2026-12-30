@@ -1,14 +1,5 @@
-apiVersion: operator.openshift.io/v1
-kind: Console
-metadata:
-  name: cluster
-spec:
-  customization:
-    capabilities:
-    - name: LightspeedButton
-      visibility:
-        state: Disabled
----
+# Logging out of the console also ends the Keycloak session; otherwise the next login would
+# silently reuse it and switching between dev1 and pe1 wouldn't work.
 apiVersion: config.openshift.io/v1
 kind: Console
 metadata:

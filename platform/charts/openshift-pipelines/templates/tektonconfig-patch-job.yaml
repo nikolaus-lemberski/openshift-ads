@@ -1,9 +1,8 @@
-# The Pipelines operator creates a TektonConfig CR with coschedule set to
-# "workspaces" by default. This mode rejects any task that binds more than one
-# PVC, which breaks tasks like sonar-scan that need both a source and a
-# maven-cache workspace. This PostSync Job patches TektonConfig to use
-# "pipelineruns" mode, which still handles node affinity across the pipeline
-# run but allows individual tasks to mount multiple PVCs.
+# Settings in the TektonConfig CR "config". The operator creates and owns that CR, so Argo CD
+# doesn't manage it; this PostSync Job merges in what the demo needs:
+# - coschedule "pipelineruns" instead of the default "workspaces", which rejects tasks that bind
+#   more than one PVC (sonar-scan uses source + maven-cache). Pods of a run still share a node.
+# - Tekton Chains: keyless signing with Trusted Artifact Signer (Fulcio, Rekor, TUF).
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -73,17 +72,13 @@ spec:
                 sleep 5
               done
 
-              # Allow multiple PVCs per task pod. The default "workspaces" mode
-              # rejects tasks that bind more than one PVC (e.g. sonar-scan with
-              # source + maven-cache).
-              #
-              # Enable transparency log upload to the in-cluster Rekor server
-              # and deep inspection for per-task details in pipeline attestations.
+              # Chains: upload to the in-cluster Rekor (transparency log), and deep inspection
+              # for per-task details in pipeline attestations.
               #
               # Keyless signing: Chains signs images and attestations with a short-lived
               # Fulcio certificate for its own ServiceAccount. The operator already mounts a
               # projected token (audience "sigstore") at /var/run/sigstore/cosign/oidc-token;
-              # Fulcio accepts it via its "kubernetes" issuer (see securesignCR.yaml).
+              # Fulcio accepts it via its "kubernetes" issuer (Securesign CR in the rhtas chart).
               # Identity: https://kubernetes.io/namespaces/openshift-pipelines/serviceaccounts/tekton-chains-controller
               oc patch tektonconfig config --type merge -p '{"spec":{
                 "pipeline":{"coschedule":"pipelineruns"},

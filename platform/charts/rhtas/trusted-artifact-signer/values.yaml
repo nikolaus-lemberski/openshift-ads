@@ -1,6 +1,0 @@
-argocd:
-  enabled: true
-  syncwave: "2"
-
-vault:
-  namespace: vault

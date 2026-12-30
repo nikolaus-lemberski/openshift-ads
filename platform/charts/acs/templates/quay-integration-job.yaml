@@ -1,0 +1,98 @@
+# Pull secret for Quay, so Central can scan images in the private Quay repositories. Built from the
+# Quay admin password in Vault, which Quay's setup job writes.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quay-integration
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: quay-integration
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+rules:
+  - apiGroups: ["quay.redhat.com"]
+    resources: ["quayregistries"]
+    verbs: ["get", "list"]
+  - apiGroups: ["route.openshift.io"]
+    resources: ["routes"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "get", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec"]
+    verbs: ["get", "create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: quay-integration
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+subjects:
+  - kind: ServiceAccount
+    name: quay-integration
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: quay-integration
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quay-integration
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  template:
+    spec:
+      serviceAccountName: quay-integration
+      restartPolicy: OnFailure
+      containers:
+        - name: quay-integration
+          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
+          env:
+            - name: NAMESPACE
+              value: {{ .Release.Namespace }}
+            - name: QUAY_NAMESPACE
+              value: {{ .Values.quay.namespace | quote }}
+            - name: QUAY_USER
+              value: {{ .Values.quay.adminUser | quote }}
+            - name: VAULT_NAMESPACE
+              value: {{ .Values.vault.namespace | quote }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              SECRET_NAME="quay-registry-pull-secret"
+              if oc get secret "$SECRET_NAME" -n "$NAMESPACE" &>/dev/null; then
+                echo "Pull secret '$SECRET_NAME' already exists, skipping"
+                exit 0
+              fi
+
+              echo "Waiting for QuayRegistry to be ready..."
+              until QUAY_ENDPOINT=$(oc get quayregistry -n "$QUAY_NAMESPACE" -o jsonpath='{.items[0].status.registryEndpoint}' 2>/dev/null) && [ -n "$QUAY_ENDPOINT" ]; do
+                sleep 10
+              done
+              QUAY_HOST="${QUAY_ENDPOINT#https://}"
+              QUAY_HOST="${QUAY_HOST#http://}"
+
+              QUAY_PASSWORD=$(oc exec vault-0 -n "$VAULT_NAMESPACE" -- vault kv get -field=value kv/secrets/quay/password)
+              if [ -z "$QUAY_PASSWORD" ]; then
+                echo "ERROR: Failed to read Quay password from Vault"
+                exit 1
+              fi
+
+              oc create secret docker-registry "$SECRET_NAME" -n "$NAMESPACE" \
+                --docker-server="$QUAY_HOST" \
+                --docker-username="$QUAY_USER" \
+                --docker-password="$QUAY_PASSWORD"
+              echo "Pull secret '$SECRET_NAME' created"

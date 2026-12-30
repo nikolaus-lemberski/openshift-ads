@@ -39,7 +39,6 @@ gitlab:
 keycloak:
   name: keycloak
   namespace: keycloak
-  crName: keycloak
   realm: backstage
   host: ""         # default sso.<apps domain>; bootstrap.sh sets another one if sso.* is taken
 

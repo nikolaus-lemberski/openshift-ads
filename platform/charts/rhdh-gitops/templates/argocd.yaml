@@ -1,11 +1,13 @@
+# Argo CD instance for the workloads (database and app GitOps repos in GitLab), separate from
+# the platform's openshift-gitops instance. Cluster-scoped through ARGOCD_CLUSTER_CONFIG_NAMESPACES
+# on the GitOps operator Subscription (platform/bootstrap). Developer Hub logs in as admin
+# (password from Secret <name>-cluster) for its Argo CD plugin and scaffolder actions.
 apiVersion: argoproj.io/v1alpha1
 kind: ArgoCD
 metadata:
+  name: {{ .Release.Name }}
   finalizers:
     - argoproj.io/finalizer
-  name: {{ include "gitops.name" . }}
-  labels:
-    {{- include "gitops.labels" . | nindent 4 }}
   annotations:
     argocd.argoproj.io/compare-options: IgnoreExtraneous
 spec:
@@ -14,10 +16,8 @@ spec:
     resources:
       {{- toYaml .Values.applicationSet.resources | nindent 6 }}
   controller:
-    processors: {}
     resources:
       {{- toYaml .Values.controller.resources | nindent 6 }}
-  initialSSHKnownHosts: {}
   rbac:
     defaultPolicy: role:readonly
     policy: |
@@ -25,6 +25,7 @@ spec:
   repo:
     resources:
       {{- toYaml .Values.repo.resources | nindent 6 }}
+  # Pipeline runs belong to Tekton, not to the GitOps repo: don't show them as out of sync
   resourceExclusions: |
     - apiGroups:
       - tekton.dev
@@ -32,13 +33,6 @@ spec:
         - TaskRun
         - PipelineRun
   server:
-    autoscale:
-      enabled: false
-    grpc:
-      ingress:
-        enabled: false
-    ingress:
-      enabled: false
     resources:
       {{- toYaml .Values.server.resources | nindent 6 }}
     route:
@@ -46,14 +40,9 @@ spec:
       tls:
         insecureEdgeTerminationPolicy: Redirect
         termination: reencrypt
-    service:
-      type: ""
   sso:
+    provider: dex
     dex:
       openShiftOAuth: true
       resources:
         {{- toYaml .Values.dex.resources | nindent 8 }}
-    provider: dex    
-  tls:
-    ca: {}
-

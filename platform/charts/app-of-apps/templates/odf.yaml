@@ -16,6 +16,5 @@ spec:
       valuesObject:
         operator:
           namespace: {{ .Values.noobaa.namespace }}
-          source: {{ include "app-of-apps.operatorSource" . }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}
 {{- end }}

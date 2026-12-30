@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: maven-build-secured
+  name: maven-build
   namespace: ${{ values.namespace }}
 spec:
   workspaces:

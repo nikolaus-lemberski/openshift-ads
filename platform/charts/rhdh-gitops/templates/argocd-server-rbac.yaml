@@ -1,0 +1,23 @@
+# The server shows live resources, logs and events and runs resource actions (restart, delete)
+# in all namespaces the controller deploys to.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-argocd-server
+rules:
+  - apiGroups: ['*']
+    resources: ['*']
+    verbs: ['*']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-argocd-server
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-argocd-server
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-argocd-server
+    namespace: {{ .Release.Namespace }}

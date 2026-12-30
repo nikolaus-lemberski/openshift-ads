@@ -1,0 +1,50 @@
+# Central admin password: the demo password (the operator would otherwise generate one).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: central-admin-password
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+type: Opaque
+stringData:
+  password: {{ required "adminPassword is required" .Values.adminPassword | quote }}
+---
+apiVersion: platform.stackrox.io/v1alpha1
+kind: Central
+metadata:
+  name: stackrox-central-services
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  central:
+    exposure:
+      route:
+        enabled: true
+      loadBalancer:
+        enabled: false
+      nodePort:
+        enabled: false
+    adminPasswordSecret:
+      name: central-admin-password
+    defaultTLSSecret:
+      name: central-default-tls-cert   # copied from the ingress certificate, copy-ingress-cert-job.yaml
+  egress:
+    connectivityPolicy: Online
+  # The first start loads the whole vulnerability database into scanner-v4-db (~55 min on a
+  # fresh cluster); scans fail with "matcher is not initialized" until then (the pipeline tasks
+  # wait). The matcher's default limit (1 CPU) is raised; measured: the import is not CPU-bound.
+  scannerV4:
+    scannerComponent: Enabled
+    matcher:
+      resources:
+        {{- toYaml .Values.scannerV4.matcher.resources | nindent 8 }}
+    db:
+      resources:
+        {{- toYaml .Values.scannerV4.db.resources | nindent 8 }}
+{{- if .Values.scannerV4.db.fastStorage.enabled }}
+      persistence:
+        persistentVolumeClaim:
+          storageClassName: {{ .Values.scannerV4.db.fastStorage.name }}
+{{- end }}

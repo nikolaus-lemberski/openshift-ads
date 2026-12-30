@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: acs-deployment-check-secured
+  name: acs-deployment-check
   namespace: ${{ values.namespace }}
   annotations:
     task.results.format: application/json

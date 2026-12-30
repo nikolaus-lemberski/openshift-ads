@@ -1,16 +1,15 @@
-{{- if eq .Values.persistence.mode "persistent" -}}
-kind: PersistentVolumeClaim
 apiVersion: v1
+kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "tpa-prerequisites.name" . }}
+  name: tpa-postgresql
   labels:
-    {{- include "tpa-prerequisites.labels" . | nindent 4 }}
+    app.kubernetes.io/name: tpa-postgresql
+    app.kubernetes.io/instance: {{ .Release.Name }}
   annotations:
-    {{- include "tpa-prerequisites.argocd-syncwave" . | nindent 4 }}
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: {{ .Values.persistence.capacity }}
-{{- end }}
+      storage: {{ .Values.pgsql.storage }}

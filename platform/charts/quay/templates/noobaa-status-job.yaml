@@ -1,0 +1,149 @@
+# Waits until NooBaa (ODF Multicloud Object Gateway, Quay's object storage) is Ready before the
+# QuayRegistry is created (wave 0), and raises the default BackingStore's resources: created with
+# 256Mi it needs at least 400Mi and ends up Rejected. Same sizes as odf/templates/default-backingstore.yaml
+# on clusters where this platform installs ODF itself.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quay-noobaa
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+data:
+  playbook.yaml: |
+    ---
+    - name: Check NooBaa status
+      hosts: localhost
+      vars:
+        noobaa_name: {{ $.Values.noobaa.name }}
+        noobaa_namespace: {{ $.Values.noobaa.namespace }}
+      tasks:
+        - name: Wait until NooBaa is ready
+          kubernetes.core.k8s_info:
+            api_version: noobaa.io/v1alpha1
+            kind: NooBaa
+            name: '{{ "{{" }} noobaa_name {{ "}}" }}'
+            namespace: '{{ "{{" }} noobaa_namespace {{ "}}" }}'
+          register: r_noobaa
+          until: r_noobaa.resources.0.status.phase == "Ready"
+          retries: 120
+          delay: 10
+
+        # The default BackingStore is created with insufficient memory (256Mi)
+        # and requires at least 400Mi, causing it to enter Rejected phase.
+        # We must wait for it to exist first, patch the resources, then wait
+        # for Ready — otherwise the wait-for-Ready and patch steps deadlock.
+        - name: Wait for default BackingStore to exist
+          kubernetes.core.k8s_info:
+            api_version: noobaa.io/v1alpha1
+            kind: BackingStore
+            name: noobaa-default-backing-store
+            namespace: '{{ "{{" }} noobaa_namespace {{ "}}" }}'
+          register: r_backingstore
+          until:
+            - r_backingstore.resources | length > 0
+          retries: 60
+          delay: 10
+
+        - name: Increase BackingStore agent pod resources
+          kubernetes.core.k8s:
+            api_version: noobaa.io/v1alpha1
+            kind: BackingStore
+            name: noobaa-default-backing-store
+            namespace: '{{ "{{" }} noobaa_namespace {{ "}}" }}'
+            merge_type: merge
+            definition:
+              spec:
+                pvPool:
+                  resources:
+                    requests:
+                      storage: 50Gi
+                      cpu: 250m
+                      memory: 1Gi
+                    limits:
+                      cpu: "1"
+                      memory: 4Gi
+
+        - name: Wait for default BackingStore to be Ready
+          kubernetes.core.k8s_info:
+            api_version: noobaa.io/v1alpha1
+            kind: BackingStore
+            name: noobaa-default-backing-store
+            namespace: '{{ "{{" }} noobaa_namespace {{ "}}" }}'
+          register: r_backingstore
+          until:
+            - r_backingstore.resources[0].status is defined
+            - r_backingstore.resources[0].status.phase is defined
+            - r_backingstore.resources[0].status.phase == "Ready"
+          retries: 60
+          delay: 10
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quay-noobaa
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+---
+# NooBaa CRDs aren't in the built-in roles: bootstrap.sh disables OLM role aggregation
+# (RHSB-2026-022), so the job gets exactly what its playbook reads and patches.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quay-noobaa
+  namespace: {{ .Values.noobaa.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+rules:
+  - apiGroups: ["noobaa.io"]
+    resources: ["noobaas"]
+    verbs: ["get", "list"]
+  - apiGroups: ["noobaa.io"]
+    resources: ["backingstores"]
+    verbs: ["get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quay-noobaa-status
+  namespace: {{ .Values.noobaa.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quay-noobaa
+subjects:
+  - kind: ServiceAccount
+    name: quay-noobaa
+    namespace: {{ .Release.Namespace }}
+---
+# A plain Job (pod spec immutable: names stay as they are).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quay-noobaa
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  backoffLimit: 100
+  template:
+    spec:
+      containers:
+      - name: noobaa-status
+        command:
+          - /bin/bash
+          - '-c'
+          - |
+            set -x
+            ansible-playbook -i localhost /scripts/playbook.yaml
+        image: quay.io/agnosticd/ee-multicloud@sha256:a2658472d71faa1d27eecfa9bb78b95300923ada98a5d2f49971cc80e75acb4f
+        volumeMounts:
+          - mountPath: /scripts
+            name: noobaa-status-vol
+      restartPolicy: Never
+      serviceAccount: quay-noobaa
+      volumes:
+      - name: noobaa-status-vol
+        configMap:
+          name: quay-noobaa

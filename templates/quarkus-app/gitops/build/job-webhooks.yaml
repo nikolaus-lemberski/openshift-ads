@@ -1,4 +1,4 @@
-# One-shot setup (pattern of the onboarding template's webhook job):
+# One-shot setup of the GitLab webhooks:
 #  1. source repo  -> EventListener: push, tag push and release events
 #  2. gitops repo  -> Argo CD webhook, so promotions sync immediately instead of after polling
 #  3. initial build: GitLab "test push" on the new hook = first push pipeline run for dev

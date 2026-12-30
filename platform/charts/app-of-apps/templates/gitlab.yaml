@@ -9,19 +9,15 @@ spec:
   source:
 {{ include "app-of-apps.source" (list . "gitlab") | indent 4 }}
     helm:
-      parameters:
-        - name: gitlab.rootPassword
-          value: {{ .Values.common.password | quote }}
-        - name: gitlab.users.password
-          value: {{ .Values.common.password | quote }}
-        - name: gitlab.smtp.host
-          value: smtp.{{ include "app-of-apps.gitlabHost" . }}
-        - name: gitlab.ssh.host
-          value: ssh.{{ include "app-of-apps.gitlabHost" . }}
-        - name: gitlab.host
-          value: {{ include "app-of-apps.gitlabHost" . }}
-        - name: vault.name
-          value: {{ .Values.vault.name }}
-        - name: vault.namespace
-          value: {{ .Values.vault.namespace }}
+      valuesObject:
+        gitlab:
+          host: {{ include "app-of-apps.gitlabHost" . }}
+          rootPassword: {{ .Values.common.password | quote }}
+          users:
+            password: {{ .Values.common.password | quote }}
+          ssh:
+            host: ssh.{{ include "app-of-apps.gitlabHost" . }}
+        vault:
+          name: {{ .Values.vault.name }}
+          namespace: {{ .Values.vault.namespace }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

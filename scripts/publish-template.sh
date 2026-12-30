@@ -2,7 +2,7 @@
 # Dev aid: publishes the working copy of templates/ to GitLab rhdh/golden-path-templates, so
 # template changes can be tried in RHDH without a commit. Normally the template-publisher job does
 # this from Git; its next run (next commit) overwrites what this script pushed.
-# RHDH's GitLab catalog provider picks up the change within ~5 min; test-order.sh / test-app.sh
+# RHDH's GitLab catalog provider picks up the change within ~5 min; test-db.sh / test-app.sh
 # refresh the template entity right away.
 #
 # Usage: ./scripts/publish-template.sh

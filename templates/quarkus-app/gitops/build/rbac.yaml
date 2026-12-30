@@ -1,4 +1,4 @@
-# Same as the onboarding template: SA for triggers + setup jobs. PipelineRuns use the
+# SA for the EventListener and the setup jobs. PipelineRuns use the
 # operator-managed "pipeline" SA (Tekton Chains signs with it, see job-link-quay-push-secret).
 apiVersion: v1
 kind: ServiceAccount

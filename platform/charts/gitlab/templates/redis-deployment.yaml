@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    name: gitlab-redis
+  name: gitlab-redis
+spec:
+  strategy:
+    type: Recreate   # ReadWriteOnce volume: a rolling update can't attach it twice
+  selector:
+    matchLabels:
+      name: gitlab-redis
+  template:
+    metadata:
+      labels:
+        name: gitlab-redis
+    spec:
+      securityContext:
+        fsGroup: 1001   # volume writable for the RHEL image's redis user (the gitlab SA runs as anyuid: no fsGroup by default)
+      containers:
+      - image: registry.redhat.io/rhel9/redis-7:9.9-1797956864
+        livenessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 30
+          timeoutSeconds: 5
+        name: redis
+        ports:
+        - containerPort: 6379
+          name: redis
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - ping
+          initialDelaySeconds: 5
+        volumeMounts:
+        - mountPath: /var/lib/redis/data
+          name: data
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: gitlab-redis
+      serviceAccountName: gitlab

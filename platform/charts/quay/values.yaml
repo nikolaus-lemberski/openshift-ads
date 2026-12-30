@@ -1,0 +1,17 @@
+operator:
+  channel: stable-5.0
+
+host: ""                 # required: quay.<apps domain>
+adminUser: quayadmin
+adminPassword: ""        # required
+organizations: []        # created by the config job
+users: []                # [{username, email, password}], created by the config job
+
+vault:
+  name: vault
+  namespace: vault
+
+# Object storage of the QuayRegistry (ODF Multicloud Object Gateway)
+noobaa:
+  name: noobaa
+  namespace: openshift-storage

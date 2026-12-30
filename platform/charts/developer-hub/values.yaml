@@ -1,23 +1,26 @@
+# All set by app-of-apps (templates/developer-hub.yaml), derived from the apps domain.
 backstage:
   host: ""
 
 gitlab:
   host: ""
 
+quay:
+  host: ""
+
+sonarqube:
+  host: ""
+
+# Argo CD instance rhdh-gitops, which syncs what the templates create
 argocd:
   host: ""
 
 kubernetes:
   apiUrl: ""
 
-sonarqube:
-  host: ""  
-
 keycloak:
   host: ""
   realm: backstage
-  loginRealm: backstage
 
 cluster:
   subdomain: ""
-

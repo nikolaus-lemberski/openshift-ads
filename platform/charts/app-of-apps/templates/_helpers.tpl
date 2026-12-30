@@ -19,11 +19,6 @@ syncPolicy:
     - SkipDryRunOnMissingResource=true
 {{- end }}
 
-{{/* Operators always come from the live Red Hat catalog. */}}
-{{- define "app-of-apps.operatorSource" -}}
-redhat-operators
-{{- end -}}
-
 {{/*
 Common Application metadata with foreground finalizer.
 Usage: {{ include "app-of-apps.metadata" (dict "name" "my-app" "namespace" .Values.argocd.namespace "syncWave" "0") }}
@@ -75,6 +70,9 @@ quay.{{ include "app-of-apps.subdomain" . }}
 {{- end }}
 {{- define "app-of-apps.backstageHost" -}}
 backstage-{{ .Values.developerHub.name }}-{{ .Values.developerHub.namespace }}.{{ include "app-of-apps.subdomain" . }}
+{{- end }}
+{{- define "app-of-apps.sonarqubeHost" -}}
+sonarqube-{{ .Values.sonarqube.namespace }}.{{ include "app-of-apps.subdomain" . }}
 {{- end }}
 {{- define "app-of-apps.rhdhArgocdHost" -}}
 {{ .Values.rhdhGitops.name }}-server-{{ .Values.rhdhGitops.namespace }}.{{ include "app-of-apps.subdomain" . }}

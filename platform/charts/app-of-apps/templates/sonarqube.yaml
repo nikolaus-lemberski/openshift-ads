@@ -9,11 +9,10 @@ spec:
   source:
 {{ include "app-of-apps.source" (list . "sonarqube") | indent 4 }}
     helm:
-      parameters:
-        - name: adminPassword
-          value: {{ .Values.common.password | quote }}
-        - name: postgresql.password
-          value: {{ include "app-of-apps.secret" (list . "sonarqube-postgresql") | quote }}
-        - name: vault.namespace
-          value: {{ .Values.vault.namespace | quote }}
+      valuesObject:
+        adminPassword: {{ .Values.common.password | quote }}
+        postgresql:
+          password: {{ include "app-of-apps.secret" (list . "sonarqube-postgresql") | quote }}
+        vault:
+          namespace: {{ .Values.vault.namespace }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

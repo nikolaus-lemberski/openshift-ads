@@ -10,25 +10,20 @@ spec:
 {{ include "app-of-apps.source" (list . "quay") | indent 4 }}
     helm:
       valuesObject:
-        quay-operator:
-          subscription:
-            source: {{ include "app-of-apps.operatorSource" . }}
-        quay-registry:
-          quay:
-            host: {{ include "app-of-apps.quayHost" . }}
-            adminUser: {{ .Values.quay.adminUser }}
-            adminUserPassword: {{ .Values.common.password | quote }}
-            organizations: {{ .Values.quay.organizations | toJson }}
-            users:
-            {{- range .Values.quay.users }}
-              - username: {{ .username }}
-                email: {{ .email }}
-                password: {{ $.Values.common.password | quote }}
-            {{- end }}
-          vault:
-            name: {{ .Values.vault.name }}
-            namespace: {{ .Values.vault.namespace }}
-          noobaa:
-            name: {{ .Values.noobaa.name }}
-            namespace: {{ .Values.noobaa.namespace }}
+        host: {{ include "app-of-apps.quayHost" . }}
+        adminUser: {{ .Values.quay.adminUser }}
+        adminPassword: {{ .Values.common.password | quote }}
+        organizations: {{ .Values.quay.organizations | toJson }}
+        users:
+        {{- range .Values.quay.users }}
+          - username: {{ .username }}
+            email: {{ .email }}
+            password: {{ $.Values.common.password | quote }}
+        {{- end }}
+        vault:
+          name: {{ .Values.vault.name }}
+          namespace: {{ .Values.vault.namespace }}
+        noobaa:
+          name: {{ .Values.noobaa.name }}
+          namespace: {{ .Values.noobaa.namespace }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

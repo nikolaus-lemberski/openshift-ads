@@ -1,0 +1,11 @@
+# S3 bucket for TPA's documents (SBOMs, advisories) on the ODF Multicloud Object Gateway. NooBaa
+# writes the credentials to the Secret "trustify", which the TPA Application reads.
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  name: trustify
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  bucketName: trustify
+  storageClassName: openshift-storage.noobaa.io

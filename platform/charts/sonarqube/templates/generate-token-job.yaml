@@ -1,3 +1,46 @@
+# Generates the SonarQube token Developer Hub and the pipelines use and stores it in Vault.
+# The vault-token-writer ServiceAccount may exec into vault-0 for that.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-token-writer
+  labels:
+    {{- include "sonarqube.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: sonarqube-vault-token-writer
+  labels:
+    {{- include "sonarqube.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec"]
+    verbs: ["get", "create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: sonarqube-vault-token-writer
+  labels:
+    {{- include "sonarqube.labels" . | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+subjects:
+  - kind: ServiceAccount
+    name: vault-token-writer
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: sonarqube-vault-token-writer
+  apiGroup: rbac.authorization.k8s.io
 ---
 apiVersion: batch/v1
 kind: Job

@@ -83,15 +83,15 @@ compare_graphs() {
   fi
 }
 
-# Allowed differences (TODO / ARCHITECTURE.md): push runs Sonar between Maven and the build and
+# Allowed differences (ARCHITECTURE.md, section 3): push runs Sonar between Maven and the build and
 # ends with deploy-to-dev; tag-promote builds straight after Maven and ends with trigger-validation.
 # Image tag, ACS target, SBOM labels and workspaces are params, not graph, and not compared.
 compare_graphs push tag-promote \
-"sonar-scan ref=sonar-scan-secured after=maven-build
+"sonar-scan ref=sonar-scan after=maven-build
 build-and-push ref=buildah after=sonar-scan
 deploy-to-dev ref=update-manifest after=upload-sbom-to-tpa" \
 "build-and-push ref=buildah after=maven-build
-trigger-validation ref=trigger-validation-secured after=upload-sbom-to-tpa"
+trigger-validation ref=trigger-validation after=upload-sbom-to-tpa"
 
 # release-promote resolves the tag's digest first (no rebuild) and promotes to prod;
 # validate gets the image as a param and promotes to preprod.
@@ -105,8 +105,9 @@ promote-to-prod ref=update-manifest after=conforma-validate"
 for f in "$PIPELINES"/pipeline-*.yaml; do pipeline_refs "$f"; done
 
 # --- 3. NooBaa BackingStore resources ----------------------------------------------------------
-ODF_BS=platform/charts/odf/templates/default-backingstore.yaml
-QUAY_BS=platform/charts/quay/quay-registry/templates/cm-noobaa-status.yaml
+# The two files that declare a pvPool (found by content, not by file name)
+ODF_BS="$(grep -rl 'pvPool:' platform/charts/odf | head -1)"
+QUAY_BS="$(grep -rl 'pvPool:' platform/charts/quay | head -1)"
 
 # The "resources:" block under "pvPool:", indentation stripped.
 pvpool_resources() {
@@ -117,6 +118,10 @@ pvpool_resources() {
   ' "$1"
 }
 
+if [[ -z "$QUAY_BS" ]]; then
+  echo "OK   BackingStore pvPool.resources (declared only in the odf chart)"
+  exit $FAILED
+fi
 odf_res="$(pvpool_resources "$ODF_BS")"
 quay_res="$(pvpool_resources "$QUAY_BS")"
 if [[ -z "$odf_res" || -z "$quay_res" ]]; then

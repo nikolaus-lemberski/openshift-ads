@@ -46,7 +46,7 @@ spec:
       runAfter:
         - clone-source
       taskRef:
-        name: verify-commit-secured
+        name: verify-commit
       workspaces:
         - name: source
           workspace: source
@@ -55,7 +55,7 @@ spec:
       runAfter:
         - maven-build
       taskRef:
-        name: sonar-scan-secured
+        name: sonar-scan
       params:
         - name: SONAR_HOST_URL
           value: "http://sonarqube.sonarqube.svc:9000"
@@ -74,7 +74,7 @@ spec:
       runAfter:
         - ${{ 'verify-commit' if values.verifyCommits else 'clone-source' }}
       taskRef:
-        name: maven-build-secured
+        name: maven-build
       workspaces:
         - name: source
           workspace: source
@@ -110,7 +110,7 @@ spec:
       runAfter:
         - build-and-push
       taskRef:
-        name: acs-image-scan-secured
+        name: acs-image-scan
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -118,7 +118,7 @@ spec:
       runAfter:
         - build-and-push
       taskRef:
-        name: acs-image-check-secured
+        name: acs-image-check
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -128,7 +128,7 @@ spec:
       runAfter:
         - acs-image-scan
       taskRef:
-        name: acs-deployment-check-secured
+        name: acs-deployment-check
       params:
         - name: ENVIRONMENT
           value: dev
@@ -142,7 +142,7 @@ spec:
         - acs-image-check
         - acs-deployment-check
       taskRef:
-        name: generate-sbom-secured
+        name: generate-sbom
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -159,7 +159,7 @@ spec:
       runAfter:
         - generate-sbom
       taskRef:
-        name: upload-sbom-to-tpa-secured
+        name: upload-sbom-to-tpa
       params:
         - name: LABEL_DEV
           value: "${{ values.dev_email }}"

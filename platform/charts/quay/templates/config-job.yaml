@@ -1,0 +1,299 @@
+# Configures Quay once it's up: creates the admin user (FEATURE_USER_INITIALIZE) and keeps its
+# token from expiring, writes the Quay credentials to Vault (kv/secrets/quay/*: pipelines, ACS and
+# Developer Hub read them from there), then creates the organizations and users.
+#
+# A plain Job, not a hook: user initialization only works once. Its pod spec is immutable, so
+# names stay as they are.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quay-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+data:
+  playbook.yaml: |
+    ---
+    - name: Config Quay registry
+      hosts: localhost
+      vars:
+        vault_namespace: {{ $.Values.vault.namespace }}
+        vault_name: {{ $.Values.vault.name }}
+      tasks:
+        - name: Check QuayRegistry status
+          kubernetes.core.k8s_info:
+            api_version: quay.redhat.com/v1
+            kind: QuayRegistry
+            name: quay
+            namespace: {{ .Release.Namespace }}
+          register: r_quay_registry
+          until:
+            - r_quay_registry.resources[0].status.currentVersion is defined
+            - r_quay_registry.resources[0].status.currentVersion | length > 0
+          retries: 120
+          delay: 10
+
+        - name: Wait for Quay API to be available
+          ansible.builtin.uri:
+            url: '{{ "{{" }} r_quay_registry.resources[0].status.registryEndpoint {{ "}}" }}/api/v1/discovery'
+            method: GET
+            validate_certs: false
+          register: r_quayapi
+          until: r_quayapi.status == 200 or r_quayapi.status == 403
+          retries: 120
+          delay: 10
+        - name: Create QuayAdmin user
+          ansible.builtin.uri:
+            url: '{{ "{{" }} r_quay_registry.resources[0].status.registryEndpoint {{ "}}" }}/api/v1/user/initialize'
+            method: POST
+            body:
+              username: "{{ .Values.adminUser }}"
+              password: "{{ .Values.adminPassword }}"
+              email: "quayadmin@demo.redhat.com"
+              access_token: "true"
+            body_format: json
+            validate_certs: false
+            status_code: 200
+          register: r_quayadmin
+        - name: Create quay admin token secret
+          kubernetes.core.k8s:
+            state: present
+            definition:
+              kind: Secret
+              apiVersion: v1
+              metadata:
+                name: quay-admin-token
+                namespace: {{ .Release.Namespace }}
+              stringData:
+                token: '{{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+              type: Opaque
+
+        - name: Wait until Quay database has been redeployed
+          kubernetes.core.k8s_info:
+            api_version: apps/v1
+            kind: Deployment
+            name: quay-quay-database
+            namespace: {{ .Release.Namespace }}
+          register: r_quay_database_deployment
+          retries: 10
+          delay: 5
+          ignore_errors: true
+          until:
+            - r_quay_database_deployment.resources is defined
+            - r_quay_database_deployment.resources | length == 1
+            - r_quay_database_deployment.resources[0].status is defined
+            - r_quay_database_deployment.resources[0].status.observedGeneration is defined
+            - r_quay_database_deployment.resources[0].status.observedGeneration | int == 2
+
+        - name: Get Quay database pod and ensure it's running
+          kubernetes.core.k8s_info:
+            api_version: v1
+            kind: Pod
+            namespace: {{ .Release.Namespace }}
+            label_selectors:
+              - quay-component = postgres
+          register: r_quay_database_pod
+          retries: 40
+          delay: 5
+          until:
+            - r_quay_database_pod.resources is defined
+            - r_quay_database_pod.resources | length == 1
+            - r_quay_database_pod.resources[0].status is defined
+            - r_quay_database_pod.resources[0].status.phase is defined
+            - r_quay_database_pod.resources[0].status.phase == "Running"
+
+        # Ignore errors in case it found the wrong pod name. Next task will remain as failsafe
+        - name: Extend Quay token expiration
+          kubernetes.core.k8s_exec:
+            namespace: {{ .Release.Namespace }}
+            pod: '{{ "{{" }} r_quay_database_pod.resources[0].metadata.name {{ "}}" }}'
+            command: >-
+              psql -d quay-quay-database -c "update public.oauthaccesstoken set expires_at = '2300-12-31 00:00:00' where id = 1;"
+          register: r_extend_token
+          retries: 2
+          delay: 5
+          ignore_errors: true
+          until:
+            - r_extend_token.rc is defined
+            - r_extend_token.rc == 0
+
+        # Failsafe in case the previous step failed
+        - name: Extend Quay token expiration (using shell)
+          when: r_extend_token.failed
+          ansible.builtin.shell: |
+            oc exec $(oc get pod -n {{ .Release.Namespace }} | grep quay-quay-database | awk '{print $1}') \
+            -n {{ .Release.Namespace }} -- psql -d quay-quay-database -c \
+            "update public.oauthaccesstoken set expires_at = '2300-12-31 00:00:00' where id = 1;"
+          register: _r_ext_quay_token_exp
+          until: _r_ext_quay_token_exp.rc == 0
+          retries: 5
+          delay: 30
+
+        - name: Retrieve Vault Pod
+          kubernetes.core.k8s_info:
+            kind: Pod
+            name: {{ .Values.vault.name }}-0
+            namespace: {{ .Values.vault.namespace }}
+          register: r_vault
+          retries: 120
+          delay: 5
+          until:
+            - r_vault.resources is defined
+            - r_vault.resources | length > 0
+            - r_vault.resources[0].status is defined
+            - r_vault.resources[0].status.phase is defined
+            - r_vault.resources[0].status.phase == 'Running'
+
+        - name: Create vault secrets for Quay access
+          vars:
+            quay_auth: "{{ .Values.adminUser }}:{{ .Values.adminPassword }}"
+          kubernetes.core.k8s_exec:
+            namespace: {{ .Values.vault.namespace }}
+            pod: {{ .Values.vault.name }}-0
+            command: '{{ "{{" }} item {{ "}}" }}'
+          loop:
+            - 'vault kv put kv/secrets/quay/auth value={{ "{{" }} quay_auth | b64encode {{ "}}" }}'
+            - "vault kv put kv/secrets/quay/username value={{ .Values.adminUser }}"
+            - "vault kv put kv/secrets/quay/password value={{ .Values.adminPassword }}"
+            - 'vault kv put kv/secrets/quay/token value={{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+
+{{- range $item := .Values.organizations }}
+        - name: Create organization {{ $item }}
+          ansible.builtin.uri:
+            url: '{{ "{{" }} r_quay_registry.resources[0].status.registryEndpoint {{ "}}" }}/api/v1/organization/'
+            method: POST
+            headers:
+              Authorization: 'Bearer {{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+            body:
+              name: {{ $item }}
+            body_format: json
+            validate_certs: false
+            status_code: 201
+{{- end }}
+
+{{- range $user := .Values.users }}
+        - name: Create user {{ $user.username }}
+          ansible.builtin.uri:
+            url: '{{ "{{" }} r_quay_registry.resources[0].status.registryEndpoint {{ "}}" }}/api/v1/superuser/users/'
+            method: POST
+            headers:
+              Authorization: 'Bearer {{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+            body:
+              username: {{ $user.username }}
+              email: {{ $user.email }}
+            body_format: json
+            validate_certs: false
+            status_code:
+              - 200
+          register: r_create_user_{{ $user.username }}
+
+        - name: Set password for {{ $user.username }}
+          ansible.builtin.uri:
+            url: '{{ "{{" }} r_quay_registry.resources[0].status.registryEndpoint {{ "}}" }}/api/v1/superuser/users/{{ $user.username }}'
+            method: PUT
+            headers:
+              Authorization: 'Bearer {{ "{{" }} r_quayadmin.json.access_token {{ "}}" }}'
+            body:
+              password: {{ $user.password }}
+            body_format: json
+            validate_certs: false
+            status_code:
+              - 200
+{{- end }}
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quay-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+# edit in this namespace: the admin token Secret, and exec into the Quay database pod
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quay-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: quay-config
+    namespace: {{ .Release.Namespace }}
+---
+# edit in the Vault namespace: exec into vault-0 to write the secrets
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quay-config
+  namespace: {{ .Values.vault.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: quay-config
+    namespace: {{ .Release.Namespace }}
+---
+# The QuayRegistry CRD isn't in the built-in edit role: bootstrap.sh disables OLM role
+# aggregation (RHSB-2026-022).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quay-config-quayregistry
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+rules:
+  - apiGroups: ["quay.redhat.com"]
+    resources: ["quayregistries"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quay-config-quayregistry
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quay-config-quayregistry
+subjects:
+  - kind: ServiceAccount
+    name: quay-config
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quay-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 100
+  template:
+    spec:
+      containers:
+      - name: quay-config
+        command:
+          - /bin/bash
+          - '-c'
+          - |
+            set -x
+            ansible-playbook -i localhost /scripts/playbook.yaml
+        image: quay.io/agnosticd/ee-multicloud@sha256:a2658472d71faa1d27eecfa9bb78b95300923ada98a5d2f49971cc80e75acb4f
+        volumeMounts:
+          - mountPath: /scripts
+            name: quay-config-vol
+      restartPolicy: Never
+      serviceAccount: quay-config
+      volumes:
+      - name: quay-config-vol
+        configMap:
+          name: quay-config

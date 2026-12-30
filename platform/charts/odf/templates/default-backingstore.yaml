@@ -1,19 +1,14 @@
-# Default BackingStore: always a pv-pool on the default StorageClass. Left alone, NooBaa picks one
-# from the platform, e.g. an AWS S3 bucket on AWS. That needs Cloud Credential Operator
-# credentials, which sandboxes without kube-system/aws-creds lack, and NooBaa then waits forever.
-# So the NooBaa CR (created and owned by ocs-operator) gets manualDefaultBackingStore: true, and
-# we provide the BackingStore under NooBaa's default name: its default BucketClass (used by the
-# StorageClass openshift-storage.noobaa.io) and Quay's noobaa-status job expect that name.
-# Size and resources as Quay's job sets them (quay-registry/templates/cm-noobaa-status.yaml).
+# Default BackingStore: a pv-pool on the default StorageClass. Left alone, NooBaa picks one from
+# the platform (e.g. an AWS S3 bucket), which needs cloud credentials that sandbox clusters lack,
+# and then waits forever. So the Job below sets manualDefaultBackingStore: true on the NooBaa CR
+# (owned by ocs-operator) and we create the BackingStore under NooBaa's default name, which its
+# default BucketClass and Quay's noobaa-status job (quay/templates/noobaa-status-job.yaml) expect.
+# Its size and resources match what that job patches in (keep both in sync).
+# The same patch runs one DB instance instead of two (StorageCluster has no field for it).
 #
-# The same patch sets one DB instance instead of two (StorageCluster has no field for it; HA isn't
-# needed for a demo). ocs-operator keeps both fields when it reconciles the CR.
-#
-# The patch runs as a Job in wave 0, next to the StorageCluster: the StorageCluster only gets
-# Ready once NooBaa is, and that needs the patch. On a fresh cluster the first sync attempt can't
-# create the StorageCluster (the operator hasn't installed its CRD yet), and Argo CD would wait
-# for this Job forever instead of retrying. So the Job is a Sync hook, recreated on every attempt,
-# and fails fast when the StorageCluster is missing: the attempt fails and the retry creates it.
+# The Job is a Sync hook in wave 0, next to the StorageCluster, which only gets Ready once the
+# patch is in. On a fresh cluster the first sync can't create the StorageCluster (CRD not installed
+# yet): the Job then fails fast, the sync attempt fails, and Argo CD's retry creates both.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -57,7 +52,7 @@ subjects:
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: noobaa-cr-settings
+  name: noobaa-default-backingstore
   namespace: {{ .Values.operator.namespace }}
   annotations:
     argocd.argoproj.io/sync-wave: "0"

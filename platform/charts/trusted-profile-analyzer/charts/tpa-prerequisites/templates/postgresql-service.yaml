@@ -1,17 +1,19 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "tpa-prerequisites.name" . }}
+  name: tpa-postgresql
   labels:
-    {{- include "tpa-prerequisites.labels" . | nindent 4 }}
+    app.kubernetes.io/name: tpa-postgresql
+    app.kubernetes.io/instance: {{ .Release.Name }}
   annotations:
-    {{- include "tpa-prerequisites.argocd-syncwave" . | nindent 4 }}
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
-  type: {{ .Values.service.type }}
+  type: ClusterIP
   ports:
-    - name: {{ .Values.service.portName }}
+    - name: postgresql
       protocol: TCP
-      port: {{ .Values.service.port }}
-      targetPort: {{ .Values.service.containerPort }}
+      port: 5432
+      targetPort: 5432
   selector:
-    {{- include "tpa-prerequisites.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/name: tpa-postgresql
+    app.kubernetes.io/instance: {{ .Release.Name }}

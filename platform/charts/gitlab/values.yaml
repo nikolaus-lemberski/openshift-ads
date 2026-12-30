@@ -4,21 +4,14 @@ gitlab:
     address: "gitlab@rhdemo.com"
     displayName: "GitLab Admin"
     replyTo: "noreply@rhdemo.com"
-  smtp:
-    enabled: "false"
-    domain: "rhdemo.com"
-    host:
-    port: "587"
-    user: "gitlab"
-    password: "gitlab"
   ssh:
-    host:
+    host: ""             # set by app-of-apps (clone URLs shown in the UI)
     port: "22"
-  rootPassword:
-  host:
+  rootPassword: ""       # set by app-of-apps
+  host: ""               # set by app-of-apps
   https: "true"
   rootEmail: "root@rhdemo.com"
-  keyBase:
+  keyBase:   # fixed demo values (encrypt GitLab's database secrets); not derived from the password
     db: "0123456789"
     otp: "0123456789"
     secret: "0123456789"
@@ -32,28 +25,25 @@ gitlab:
         name: Paul PlatEngineer
       - id: pe2
         name: Priya PlatEngineer
-    password: 
-  # Users and groups only. No repositories are imported: the template-publisher job publishes
-  # the templates (repo rhdh/golden-path-templates), the templates create everything else.
+    password: ""         # set by app-of-apps, same for all users
+  # Users and groups only: the template-publisher job publishes the templates
+  # (rhdh/golden-path-templates), the templates create everything else.
   groups:
     - name: rhdh
-      repo: []
       users:
         - id: pe1
         - id: pe2
     - name: devteam1
-      repo: []
       users:
         - id: dev1
         - id: dev2
     - name: acme
-      repo: []
       users:
         - id: dev1
         - id: dev2
         - id: pe1
         - id: pe2
-postgresql:
+postgresql:   # in-namespace database, only reachable by GitLab
   dbUser: gitlab
   dbPassword: passw0rd
   dbName: gitlab_production

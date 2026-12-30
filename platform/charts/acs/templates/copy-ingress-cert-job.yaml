@@ -1,0 +1,89 @@
+# Central's route uses the cluster's ingress certificate (publicly trusted on RHDP), so the
+# pipeline tasks and roxctl can talk to Central without extra CA handling. A one-time copy: if the
+# ingress certificate is renewed, delete central-default-tls-cert and re-sync.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: copy-ingress-cert
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: copy-ingress-cert
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get"]
+    resourceNames: ["router-default"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "get", "list", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: copy-ingress-cert
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+subjects:
+  - kind: ServiceAccount
+    name: copy-ingress-cert
+    namespace: {{ .Release.Namespace }}
+roleRef:
+  kind: ClusterRole
+  name: copy-ingress-cert
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: copy-ingress-cert
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  template:
+    spec:
+      serviceAccountName: copy-ingress-cert
+      restartPolicy: OnFailure
+      containers:
+        - name: copy-cert
+          image: registry.redhat.io/openshift4/ose-cli-rhel9:v4.22
+          env:
+            - name: NAMESPACE
+              value: {{ .Release.Namespace }}
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              if oc get secret central-default-tls-cert -n "$NAMESPACE" &>/dev/null; then
+                echo "Secret central-default-tls-cert already exists, skipping"
+                exit 0
+              fi
+
+              # The router's certificate Secret, as mounted into router-default
+              SECRET_NAME=$(oc get deployment router-default -n openshift-ingress \
+                -o jsonpath='{.spec.template.spec.volumes[?(@.name=="default-certificate")].secret.secretName}')
+              if [ -z "$SECRET_NAME" ]; then
+                echo "ERROR: Could not determine default certificate secret from router-default deployment"
+                exit 1
+              fi
+              echo "Found ingress certificate secret: ${SECRET_NAME}"
+
+              TLS_CRT=$(oc get secret "${SECRET_NAME}" -n openshift-ingress -o jsonpath='{.data.tls\.crt}')
+              TLS_KEY=$(oc get secret "${SECRET_NAME}" -n openshift-ingress -o jsonpath='{.data.tls\.key}')
+              if [ -z "$TLS_CRT" ] || [ -z "$TLS_KEY" ]; then
+                echo "ERROR: Could not read certificate data from secret ${SECRET_NAME} in openshift-ingress"
+                exit 1
+              fi
+
+              oc create secret tls central-default-tls-cert -n "$NAMESPACE" \
+                --cert=<(echo "$TLS_CRT" | base64 -d) \
+                --key=<(echo "$TLS_KEY" | base64 -d)
+              echo "Certificate copied"

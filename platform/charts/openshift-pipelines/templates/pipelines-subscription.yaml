@@ -1,0 +1,12 @@
+# OpenShift Pipelines operator, cluster-wide (global OperatorGroup of openshift-operators).
+# Installs Tekton Pipelines, Triggers and Chains and creates the TektonConfig CR "config".
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-pipelines-operator
+spec:
+  channel: {{ .Values.subscription.channel }}
+  installPlanApproval: {{ .Values.subscription.installPlanApproval }}
+  name: {{ .Values.subscription.name }}
+  source: {{ .Values.subscription.source }}
+  sourceNamespace: {{ .Values.subscription.sourceNamespace }}

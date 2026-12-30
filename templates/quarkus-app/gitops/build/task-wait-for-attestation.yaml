@@ -1,7 +1,7 @@
 apiVersion: tekton.dev/v1
 kind: Task
 metadata:
-  name: wait-for-attestation-secured
+  name: wait-for-attestation
   namespace: ${{ values.namespace }}
 spec:
   description: >-

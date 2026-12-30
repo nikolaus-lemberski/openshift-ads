@@ -10,15 +10,8 @@ spec:
 {{ include "app-of-apps.source" (list . "rhtas") | indent 4 }}
     helm:
       valuesObject:
-        rhtas-operator:
-          subscription:
-            source: {{ include "app-of-apps.operatorSource" . }}
-        trusted-artifact-signer:
-          oidc: {{ include "app-of-apps.keycloakHost" . }}/realms/{{ .Values.keycloak.realm }}
-          email: {{ .Values.rhtas.rootCert.email }}
-          org: {{ .Values.rhtas.rootCert.org }}
-          instance: {{ .Values.rhtas.instance }}
-          namespace: {{ .Values.rhtas.namespace }}
-          vault:
-            namespace: {{ .Values.vault.namespace }}
+        instance: {{ .Values.rhtas.instance }}
+        oidc: {{ include "app-of-apps.keycloakHost" . }}/realms/{{ .Values.keycloak.realm }}
+        email: {{ .Values.rhtas.rootCert.email }}
+        org: {{ .Values.rhtas.rootCert.org }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

@@ -10,7 +10,6 @@ spec:
 {{ include "app-of-apps.source" (list . "vault") | indent 4 }}
     helm:
       valuesObject:
-        nameOverride: {{ .Values.vault.name }}
         kubernetes:
           apiserver: {{ .Values.cluster.apiServer }}
         vault:

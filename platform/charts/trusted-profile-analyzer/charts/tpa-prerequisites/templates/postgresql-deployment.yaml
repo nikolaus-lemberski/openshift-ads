@@ -1,76 +1,89 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "tpa-prerequisites.name" . }}
+  name: tpa-postgresql
   labels:
-    {{- include "tpa-prerequisites.labels" . | nindent 4 }}
+    app.kubernetes.io/name: tpa-postgresql
+    app.kubernetes.io/instance: {{ .Release.Name }}
     app.openshift.io/runtime: postgresql
   annotations:
-    {{- include "tpa-prerequisites.argocd-syncwave" . | nindent 4 }}
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
-  replicas: {{ .Values.replicaCount }}
+  replicas: 1
   selector:
     matchLabels:
-      {{- include "tpa-prerequisites.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/name: tpa-postgresql
+      app.kubernetes.io/instance: {{ .Release.Name }}
   strategy:
-    type: Recreate
+    type: Recreate   # ReadWriteOnce volume
   template:
     metadata:
-      {{- with .Values.podAnnotations }}
-      annotations:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
       labels:
-        {{- include "tpa-prerequisites.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/name: tpa-postgresql
+        app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
-      serviceAccountName: {{ include "tpa-prerequisites.serviceAccountName" . }}
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgresql
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: {{ .Values.pgsql.image }}
           ports:
             - name: postgresql
-              containerPort: {{ .Values.service.containerPort }}
+              containerPort: 5432
               protocol: TCP
           livenessProbe:
-            {{- toYaml .Values.livenessProbe | nindent 12 }}
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 5
+            timeoutSeconds: 1
           readinessProbe:
-            {{- toYaml .Values.readinessProbe | nindent 12 }}
+            exec:
+              command:
+                - /bin/sh
+                - -i
+                - -c
+                - psql -h 127.0.0.1 -U $POSTGRESQL_USER -q -d $POSTGRESQL_DATABASE -c 'SELECT 1'
+            initialDelaySeconds: 5
+            timeoutSeconds: 1
           resources:
-            {{- toYaml .Values.resources | nindent 12 }}
+            limits:
+              cpu: 250m
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 512Mi
           env:
             - name: POSTGRESQL_USER
               valueFrom:
                 secretKeyRef:
+                  name: tpa-postgresql
                   key: database-user
-                  name: {{ include "tpa-prerequisites.name" . }}
             - name: POSTGRESQL_PASSWORD
               valueFrom:
                 secretKeyRef:
+                  name: tpa-postgresql
                   key: database-password
-                  name: {{ include "tpa-prerequisites.name" . }}
             - name: POSTGRESQL_DATABASE
               valueFrom:
                 secretKeyRef:
+                  name: tpa-postgresql
                   key: database-name
-                  name: {{ include "tpa-prerequisites.name" . }}
           volumeMounts:
-            - name: "{{ include "tpa-prerequisites.name" . }}-start"
-              mountPath: "/opt/app-root/src/postgresql-start"
-          {{- if eq .Values.persistence.mode "persistent" }}
-            - name: "{{ include "tpa-prerequisites.name" . }}-data"
-              mountPath: "/var/lib/pgsql/data"
-          {{- end }}
+            - name: start
+              mountPath: /opt/app-root/src/postgresql-start
+            - name: data
+              mountPath: /var/lib/pgsql/data
           securityContext:
-            {{- toYaml .Values.securityContext | nindent 12 }}
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
       volumes:
-        - name: "{{ include "tpa-prerequisites.name" . }}-start"
+        - name: start
           configMap:
-            name: {{ include "tpa-prerequisites.name" . }}-start
-      {{- if eq .Values.persistence.mode "persistent" }}
-        - name: "{{ include "tpa-prerequisites.name" . }}-data"
+            name: tpa-postgresql-start
+        - name: data
           persistentVolumeClaim:
-            claimName: {{ include "tpa-prerequisites.name" . }}
-      {{- end }}
+            claimName: tpa-postgresql

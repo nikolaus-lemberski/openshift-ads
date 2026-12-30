@@ -1,0 +1,11 @@
+# Hides the OpenShift Lightspeed button in the console: not part of the demo.
+apiVersion: operator.openshift.io/v1
+kind: Console
+metadata:
+  name: cluster
+spec:
+  customization:
+    capabilities:
+      - name: LightspeedButton
+        visibility:
+          state: Disabled

@@ -1,11 +1,14 @@
+# Run by the PostgreSQL image at every start (postgresql-start hook directory).
+# TPA (trustify) uses pg_trgm and expects to own the database with superuser rights.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "tpa-prerequisites.name" . }}-start
+  name: tpa-postgresql-start
   labels:
-    {{- include "tpa-prerequisites.labels" . | nindent 4 }}
+    app.kubernetes.io/name: tpa-postgresql
+    app.kubernetes.io/instance: {{ .Release.Name }}
   annotations:
-    {{- include "tpa-prerequisites.argocd-syncwave" . | nindent 4 }}
+    argocd.argoproj.io/sync-wave: "-1"
 data:
   extensions.sh: |
     psql -d $POSTGRESQL_DATABASE -c "CREATE EXTENSION IF NOT EXISTS pg_trgm;"

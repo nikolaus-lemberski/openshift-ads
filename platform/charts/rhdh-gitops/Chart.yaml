@@ -1,5 +1,5 @@
 apiVersion: v2
-name: gitops
-description: A Helm chart for Kubernetes
+name: rhdh-gitops
+description: Second Argo CD instance that syncs the GitOps repos the Developer Hub templates create
 type: application
 version: 0.1.0

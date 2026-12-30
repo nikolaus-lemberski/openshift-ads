@@ -10,14 +10,11 @@ spec:
 {{ include "app-of-apps.source" (list . "acs") | indent 4 }}
     helm:
       valuesObject:
-        acs-operator:
-          subscription:
-            source: {{ include "app-of-apps.operatorSource" . }}
-        acs-instance:
-          clusterName: {{ .Values.acs.clusterName }}
-          adminPassword: {{ .Values.common.password | quote }}
-          quay:
-            namespace: {{ .Values.quay.namespace }}
-          vault:
-            namespace: {{ .Values.vault.namespace }}
+        clusterName: {{ .Values.acs.clusterName }}
+        adminPassword: {{ .Values.common.password | quote }}
+        quay:
+          namespace: {{ .Values.quay.namespace }}
+          adminUser: {{ .Values.quay.adminUser }}
+        vault:
+          namespace: {{ .Values.vault.namespace }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

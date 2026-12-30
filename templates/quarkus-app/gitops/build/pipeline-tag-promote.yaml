@@ -49,7 +49,7 @@ spec:
       runAfter:
         - clone-source
       taskRef:
-        name: verify-commit-secured
+        name: verify-commit
       workspaces:
         - name: source
           workspace: source
@@ -58,7 +58,7 @@ spec:
       runAfter:
         - ${{ 'verify-commit' if values.verifyCommits else 'clone-source' }}
       taskRef:
-        name: maven-build-secured
+        name: maven-build
       workspaces:
         - name: source
           workspace: source
@@ -94,7 +94,7 @@ spec:
       runAfter:
         - build-and-push
       taskRef:
-        name: acs-image-scan-secured
+        name: acs-image-scan
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -102,7 +102,7 @@ spec:
       runAfter:
         - build-and-push
       taskRef:
-        name: acs-image-check-secured
+        name: acs-image-check
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -112,7 +112,7 @@ spec:
       runAfter:
         - acs-image-scan
       taskRef:
-        name: acs-deployment-check-secured
+        name: acs-deployment-check
       params:
         - name: ENVIRONMENT
           value: preprod
@@ -126,7 +126,7 @@ spec:
         - acs-image-check
         - acs-deployment-check
       taskRef:
-        name: generate-sbom-secured
+        name: generate-sbom
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
@@ -143,7 +143,7 @@ spec:
       runAfter:
         - generate-sbom
       taskRef:
-        name: upload-sbom-to-tpa-secured
+        name: upload-sbom-to-tpa
       params:
         - name: LABEL_STAGE
           value: preprod
@@ -158,7 +158,7 @@ spec:
       runAfter:
         - upload-sbom-to-tpa
       taskRef:
-        name: trigger-validation-secured
+        name: trigger-validation
       params:
         - name: IMAGE
           value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"

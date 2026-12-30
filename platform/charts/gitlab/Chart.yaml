@@ -1,7 +1,5 @@
 apiVersion: v2
 name: gitlab
-description: A Helm chart to deploy Gitlab on Kubernetes
+description: GitLab CE with PostgreSQL and Redis, plus a Job that creates the demo users and groups
 type: application
-
 version: 0.1.0
-appVersion: 12.5.7

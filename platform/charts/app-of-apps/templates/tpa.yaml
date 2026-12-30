@@ -1,4 +1,3 @@
----
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 {{ include "app-of-apps.metadata" (dict "name" (printf "%s-prerequisites" .Values.tpa.name) "namespace" .Values.argocd.namespace "syncWave" "2") }}
@@ -81,6 +80,7 @@ spec:
                   secretKeyRef:
                     name: oidc-tpa-cli
                     key: client-secret
+        # The init Jobs require these keys; empty = same settings as database above.
         createDatabase: {}
         migrateDatabase: {}
         modules:
@@ -111,7 +111,5 @@ spec:
                   period: 12h
                   source: https://github.com/github/advisory-database
                   path: advisories
-                  disabled: false          
-
-
+                  disabled: false
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

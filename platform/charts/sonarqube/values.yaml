@@ -1,6 +1,4 @@
-nameOverride: ""
-
-adminPassword: ""
+adminPassword: ""   # set by app-of-apps
 
 vault:
   namespace: vault
@@ -15,9 +13,6 @@ sonarqube:
       memory: 1Gi
   persistence:
     size: 5Gi
-  route:
-    enabled: true
-    tlsTermination: edge
 
 postgresql:
   image: registry.redhat.io/rhel8/postgresql-15
@@ -33,4 +28,4 @@ postgresql:
     size: 5Gi
   database: sonar
   username: sonaruser
-  password: ""
+  password: ""       # set by app-of-apps (derived from the common password)

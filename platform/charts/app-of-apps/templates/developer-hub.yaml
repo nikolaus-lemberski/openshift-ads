@@ -10,9 +10,6 @@ spec:
 {{ include "app-of-apps.source" (list . "developer-hub-prereqs") | indent 4 }}
     helm:
       valuesObject:
-        operator:
-          source: redhat-operators
-          sourceNamespace: openshift-marketplace
         vault:
           namespace: {{ .Values.vault.namespace }}
           name: {{ .Values.vault.name }}
@@ -34,6 +31,8 @@ spec:
           host: {{ include "app-of-apps.backstageHost" . }}
         gitlab:
           host: {{ include "app-of-apps.gitlabHost" . }}
+        quay:
+          host: {{ include "app-of-apps.quayHost" . }}
         argocd:
           host: {{ include "app-of-apps.rhdhArgocdHost" . }}
         kubernetes:
@@ -41,9 +40,8 @@ spec:
         keycloak:
           host: {{ include "app-of-apps.keycloakHost" . }}
           realm: {{ .Values.keycloak.realm }}
-          loginRealm: {{ .Values.keycloak.realm }}
         sonarqube:
-          host: sonarqube-{{ .Values.sonarqube.namespace }}.{{ include "app-of-apps.subdomain" . }}
+          host: {{ include "app-of-apps.sonarqubeHost" . }}
         cluster:
           subdomain: {{ include "app-of-apps.subdomain" . }}
 {{ include "app-of-apps.syncPolicy" . | indent 2 }}

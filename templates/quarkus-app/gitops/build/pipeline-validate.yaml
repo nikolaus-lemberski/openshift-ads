@@ -25,7 +25,7 @@ spec:
       runAfter:
         - wait-for-signed-build
       taskRef:
-        name: wait-for-attestation-secured
+        name: wait-for-attestation
       params:
         - name: IMAGE
           value: $(params.image)
@@ -33,7 +33,7 @@ spec:
       runAfter:
         - wait-for-attestation
       taskRef:
-        name: conforma-validate-secured
+        name: conforma-validate
       params:
         - name: IMAGE
           value: $(params.image)

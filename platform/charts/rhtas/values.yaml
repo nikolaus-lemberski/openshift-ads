@@ -1,0 +1,7 @@
+operator:
+  channel: stable
+
+instance: securesign   # name of the Securesign CR
+oidc: ""               # Keycloak realm host and path, e.g. sso.<apps domain>/realms/backstage
+email: ""              # organization on the generated CA certificates
+org: ""

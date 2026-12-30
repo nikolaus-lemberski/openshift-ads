@@ -161,10 +161,10 @@ env:
 ### Rehearse and clean up
 
 ```bash
-./scripts/test-order.sh inventory medium 18 devteam1   # order via API, no UI login
+./scripts/test-db.sh inventory medium 18 devteam1      # order via API, no UI login
 ./scripts/verify-db.sh inventory-db inventory          # waits for ready, then runs psql via the Secret
-./scripts/cleanup.sh inventory                         # everything for that DB
-./scripts/cleanup.sh --template                        # the template repo and its catalog location (both templates)
+./scripts/cleanup-db.sh inventory                      # everything for that DB
+./scripts/cleanup-db.sh --template                     # the template repo and its catalog location (both templates)
 ```
 
 ## Golden path 2: Create Quarkus REST Application
