@@ -26,6 +26,10 @@ spec:
           backstage.io/kubernetes-id: ${{ values.name }}
           app.kubernetes.io/name: ${{ values.name }}
       spec:
+        # Longer than the 1 h default: on a fresh cluster the ACS tasks may wait up to
+        # 60 min for Scanner V4's initial vulnerability load.
+        timeouts:
+          pipeline: 2h0m0s
         pipelineRef:
           name: ${{ values.name }}-push
         params:
@@ -87,6 +91,10 @@ spec:
           backstage.io/kubernetes-id: ${{ values.name }}
           app.kubernetes.io/name: ${{ values.name }}
       spec:
+        # Longer than the 1 h default: on a fresh cluster the ACS tasks may wait up to
+        # 60 min for Scanner V4's initial vulnerability load.
+        timeouts:
+          pipeline: 2h0m0s
         pipelineRef:
           name: ${{ values.name }}-tag-promote
         params:
@@ -143,6 +151,10 @@ spec:
           backstage.io/kubernetes-id: ${{ values.name }}
           app.kubernetes.io/name: ${{ values.name }}
       spec:
+        # Longer than the 1 h default: on a fresh cluster the ACS tasks may wait up to
+        # 60 min for Scanner V4's initial vulnerability load.
+        timeouts:
+          pipeline: 2h0m0s
         pipelineRef:
           name: ${{ values.name }}-release-promote
         params:

@@ -88,11 +88,10 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
   the demo Keycloak moves to `rhdh-sso.<apps domain>`.
 - **ACS needs ~45 min more:** after all apps are Synced/Healthy, the ACS Scanner V4 still loads its
   vulnerability database (about 45 minutes after `bootstrap.sh` on a fresh cluster). Until then,
-  the `acs-image-scan` / `acs-image-check` pipeline tasks fail with `the matcher is not initialized:
-  initial load for the vulnerability store is in progress`. Bootstrap well ahead of the demo; to
-  check: `oc logs -n stackrox deploy/scanner-v4-matcher | grep -c '"completed bundle update"'`
-  matches the count of `"starting bundle update"`. A build that failed this way just needs a re-run
-  (e.g. **Rerun** on the PipelineRun in the console).
+  the `acs-image-scan` / `acs-image-check` pipeline tasks wait (up to 60 min, then fail with
+  `the matcher is not initialized`), so a build started early just takes longer. Bootstrap well
+  ahead of the demo; `./scripts/wait-for-acs.sh` shows the progress and returns once all matchers
+  are ready.
 - **Templates** are published automatically: on every commit, the `template-publisher` job pushes
   `templates/` to GitLab `rhdh/golden-path-templates`, and RHDH picks them up within 5 min.
 
@@ -100,8 +99,8 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
 
 Use two browser windows: a **private window as `pe1`** (platform engineer) and a **normal window
 as `dev1`** (developer). Before the audience arrives, open one entity's Docs tab once (the first
-TechDocs build briefly loads the RHDH backend). On a fresh cluster, give ACS about 45 minutes
-after bootstrap before the first build ([why](#set-up-30-45-min)).
+TechDocs build briefly loads the RHDH backend). On a fresh cluster, run `./scripts/wait-for-acs.sh`
+before the first build: ACS needs about 45 minutes after bootstrap ([why](#set-up-30-45-min)).
 
 0. **`pe1` shows the golden paths:** the template repo `rhdh/golden-path-templates` in GitLab,
    owned and versioned by the platform team. To show how a template gets into the portal:
@@ -239,7 +238,7 @@ same name just pushes new tags.
 | Path | Content |
 |---|---|
 | `templates/` | The RHDH templates `postgres-database` and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
-| `scripts/` | Rehearse/cleanup scripts above, `publish-template` for trying template changes, shared `lib.sh` |
+| `scripts/` | Rehearse/cleanup scripts above, `wait-for-acs` (Scanner V4 readiness), `publish-template` for trying template changes, shared `lib.sh` |
 | `platform/` | `bootstrap/` (script, GitOps operator, root Application), `charts/` (app-of-apps and one chart per component), `catalog/` (System `acme-insurance`) |
 | `images/` | Screenshots used in this README |
 

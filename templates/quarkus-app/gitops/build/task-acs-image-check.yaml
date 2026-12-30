@@ -29,6 +29,12 @@ spec:
       type: string
       description: Skip TLS verification for the Central endpoint
       default: "false"
+    - name: SCANNER_WAIT_MINUTES
+      type: string
+      description: >-
+        How long to keep retrying while Scanner V4 is still loading its vulnerability database
+        on a fresh cluster ("matcher is not initialized")
+      default: "60"
   volumes:
     - name: check-output
       emptyDir: {}
@@ -56,14 +62,33 @@ spec:
           --output /tmp/roxctl
         chmod +x /tmp/roxctl
 
-        /tmp/roxctl image check \
-          --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
-          -e "${ROX_CENTRAL_ENDPOINT}" \
-          --retries 60 --retry-delay 20 \
-          --output json \
-          --image "$(params.IMAGE)" \
-          > /tmp/check-output/image-check.json
-        CHECK_EXIT=$?
+        # Fresh cluster: Scanner V4 loads its vulnerability database for up to ~45 min and
+        # answers "matcher is not initialized" until then. Retry that error only, until the
+        # deadline; anything else is passed through as is.
+        DEADLINE=$(( $(date +%s) + $(params.SCANNER_WAIT_MINUTES) * 60 ))
+        scanner_loading() {
+          local out
+          out="$(cat "$@" 2>/dev/null)"
+          [[ "${out}" == *"matcher is not initialized"* || "${out}" == *"vulnerability store is in progress"* ]]
+        }
+        while true; do
+          /tmp/roxctl image check \
+            --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
+            -e "${ROX_CENTRAL_ENDPOINT}" \
+            --retries 3 --retry-delay 10 \
+            --output json \
+            --image "$(params.IMAGE)" \
+            > /tmp/check-output/image-check.json 2> /tmp/roxctl.err
+          CHECK_EXIT=$?
+          cat /tmp/roxctl.err >&2
+          if [ "${CHECK_EXIT}" != 0 ] && scanner_loading /tmp/roxctl.err /tmp/check-output/image-check.json \
+              && [ "$(date +%s)" -lt "${DEADLINE}" ]; then
+            echo "Scanner V4 is still loading its vulnerability database, retrying in 30s..." >&2
+            sleep 30
+            continue
+          fi
+          break
+        done
 
         echo "ACS image check completed for $(params.IMAGE)" >&2
         echo -n "${CHECK_EXIT}" > /tmp/check-output/exit-code

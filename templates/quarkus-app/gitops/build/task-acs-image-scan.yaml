@@ -29,6 +29,12 @@ spec:
       type: string
       description: Skip TLS verification for the Central endpoint
       default: "false"
+    - name: SCANNER_WAIT_MINUTES
+      type: string
+      description: >-
+        How long to keep retrying while Scanner V4 is still loading its vulnerability database
+        on a fresh cluster ("matcher is not initialized")
+      default: "60"
   results:
     - name: SCAN_OUTPUT
       description: Vulnerability summary in the format expected by the Developer Hub Tekton plugin
@@ -51,7 +57,7 @@ spec:
           mountPath: /tmp/scan-output
       script: |
         #!/usr/bin/env bash
-        set -euo pipefail
+        set -uo pipefail
 
         case "$(uname -m)" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; *) ARCH="$(uname -m)" ;; esac   # ppc64le, s390x
         curl -s -L --fail -H "Authorization: Bearer ${ROX_API_TOKEN}" \
@@ -59,13 +65,33 @@ spec:
           --output /tmp/roxctl
         chmod +x /tmp/roxctl
 
-        /tmp/roxctl image scan \
-          --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
-          -e "${ROX_CENTRAL_ENDPOINT}" \
-          --retries 60 --retry-delay 20 \
-          --output json \
-          --image "$(params.IMAGE)" \
-          > /tmp/scan-output/image-scan.json
+        # Fresh cluster: Scanner V4 loads its vulnerability database for up to ~45 min and
+        # answers "matcher is not initialized" until then. Retry that error only, until the
+        # deadline; anything else is passed through as is.
+        DEADLINE=$(( $(date +%s) + $(params.SCANNER_WAIT_MINUTES) * 60 ))
+        scanner_loading() {
+          local out
+          out="$(cat "$@" 2>/dev/null)"
+          [[ "${out}" == *"matcher is not initialized"* || "${out}" == *"vulnerability store is in progress"* ]]
+        }
+        while true; do
+          /tmp/roxctl image scan \
+            --insecure-skip-tls-verify=$(params.INSECURE_SKIP_TLS_VERIFY) \
+            -e "${ROX_CENTRAL_ENDPOINT}" \
+            --retries 3 --retry-delay 10 \
+            --output json \
+            --image "$(params.IMAGE)" \
+            > /tmp/scan-output/image-scan.json 2> /tmp/roxctl.err
+          RC=$?
+          cat /tmp/roxctl.err >&2
+          [ "${RC}" = 0 ] && break
+          if scanner_loading /tmp/roxctl.err /tmp/scan-output/image-scan.json && [ "$(date +%s)" -lt "${DEADLINE}" ]; then
+            echo "Scanner V4 is still loading its vulnerability database, retrying in 30s..." >&2
+            sleep 30
+            continue
+          fi
+          exit "${RC}"
+        done
 
         echo "ACS image scan completed for $(params.IMAGE)" >&2
     - name: summary

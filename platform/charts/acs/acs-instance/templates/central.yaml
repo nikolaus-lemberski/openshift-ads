@@ -21,16 +21,29 @@ spec:
 {{- end }}
     defaultTLSSecret:
       name: central-default-tls-cert
-    persistence:
-      persistentVolumeClaim:
-        claimName: stackrox-db
   egress:
     connectivityPolicy: Online
-  scanner:
-    analyzer:
-      scaling:
-        autoScaling: Enabled
-        maxReplicas: 5
-        minReplicas: 2
-        replicas: 3
+  # The first start loads the whole vulnerability database into scanner-v4-db (~45 min on a
+  # fresh cluster with the defaults); scans fail with "matcher is not initialized" until then.
+  # The matcher's default limit (1 CPU) is raised so the import isn't CPU-throttled.
+  scannerV4:
     scannerComponent: Enabled
+    matcher:
+      resources:
+        {{- toYaml .Values.scannerV4.matcher.resources | nindent 8 }}
+    db:
+      resources:
+        {{- toYaml .Values.scannerV4.db.resources | nindent 8 }}
+{{- if .Values.scannerV4.db.fastStorage.enabled }}
+      persistence:
+        persistentVolumeClaim:
+          storageClassName: {{ .Values.scannerV4.db.fastStorage.name }}
+{{- end }}
+{{- with .Values.scannerV4.matcher.bundleAllowlist }}
+  # Matcher imports only these vulnerability bundles (ACS 5.0+, "do not use in production"):
+  # faster initial load, but CVEs from other bundles are not detected. Only the matcher reads it.
+  customize:
+    envVars:
+      - name: SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST
+        value: {{ join "," . | quote }}
+{{- end }}

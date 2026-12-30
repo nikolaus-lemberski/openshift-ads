@@ -176,7 +176,7 @@ set to `pipelineruns` so a task may mount both PVCs.
 | 2 | `maven-build` | `mvn package` (incl. unit tests) on `ubi9/openjdk-21` | build or tests fail |
 | 3 | `sonar-scan` | `mvn sonar:sonar` with `sonar.qualitygate.wait=true` | quality gate `Acme` fails |
 | 4 | `build-and-push` | `buildah` → `quay.<apps-domain>/acme/<name>:latest`, result `IMAGE_DIGEST` | |
-| 5 | `acs-image-scan` | `roxctl image scan` by digest, summary for RHDH | |
+| 5 | `acs-image-scan` | `roxctl image scan` by digest, summary for RHDH; waits up to 60 min while Scanner V4 is still loading (fresh cluster) | |
 | 5 | `acs-image-check` | `roxctl image check` against build-time policies | an enforced policy is violated |
 | 6 | `acs-deployment-check` | Renders `app/` with `values-dev.yaml` + new digest, `roxctl deployment check` | an enforced deploy-time policy is violated |
 | 7 | `generate-sbom` | syft → CycloneDX 1.6 (OS packages + Java archives), `cosign attest` it to the image, verify | SBOM missing or attestation can't be verified |
@@ -416,7 +416,7 @@ What a production setup would do differently; worth saying in customer conversat
 | **GitLab** (CE, `quay.io/redhat-gpte`) | Source and GitOps repos, webhooks | `gitlab` | Local users with the common password; root PAT generated and stored in Vault (`gitlab/token`); groups `acme`, `devteam1`, `rhdh` |
 | **OpenShift Pipelines** | Runs the pipelines; Triggers; Chains | `openshift-pipelines` | Coschedule `pipelineruns`; Chains keyless via Fulcio, Rekor upload, deep inspection ([4.2](#42-keyless-signing-with-tekton-chains)) |
 | **Trusted Artifact Signer** | Private Sigstore | `trusted-artifact-signer` | Securesign `v1`; Fulcio issuers Keycloak (email) + Kubernetes (SA); Rekor with search index; TUF root keys in Secret `tuf-root-keys` ([4.6](#46-trust-root-trusted-artifact-signer)) |
-| **Advanced Cluster Security** | Image scan, build- and deploy-time policies | `stackrox` | Central + SecuredCluster `local-cluster`; API token job → Vault `acs/api-token`; Quay image integration; `Fixable Severity at least Important` set to inform; on releases without the `OLMConfig` option: admission policy `rhacs-require-cluster-privileges` and `IGNORE_UNSAFE_RBAC=true` |
+| **Advanced Cluster Security** | Image scan, build- and deploy-time policies | `stackrox` | Central + SecuredCluster `local-cluster`; Scanner V4 matcher CPU limit raised to 4 for the initial vulnerability load (`wait-for-acs.sh` checks readiness); API token job → Vault `acs/api-token`; Quay image integration; `Fixable Severity at least Important` set to inform; on releases without the `OLMConfig` option: admission policy `rhacs-require-cluster-privileges` and `IGNORE_UNSAFE_RBAC=true` |
 | **Trusted Profile Analyzer** | SBOM repository and analysis | `trusted-profile-analyzer` | Chart 3.1.3 (TPA 3.1, Helm schema validation skipped); SBOM upload `POST /api/v3/sbom`; Postgres + NooBaa bucket; OIDC via Keycloak, pipeline uploads with client `tpa-cli` (client credentials) |
 | **Conforma** | Policy verification before promotion | (pipeline task) | CLI image `rhtas/ec-rhel9:0.9`; pinned release policy, `@minimal` ([4.5](#45-verification-gate-conforma)) |
 | **SonarQube** (community) | Static analysis, quality gate | `sonarqube` | Own Postgres; admin password from Vault; gate `Acme` as default ([4.7](#47-scanning-and-policy-acs-and-sonarqube)); token in Vault for RHDH |
