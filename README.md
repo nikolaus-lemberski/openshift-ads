@@ -86,8 +86,8 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
 - **Clusters that aren't empty:** existing identity providers are kept; add more via
   `openshiftOAuth.extraIdentityProviders` in the root Application. If `sso.<apps domain>` is taken,
   the demo Keycloak moves to `rhdh-sso.<apps domain>`.
-- **ACS needs ~45 min more:** after all apps are Synced/Healthy, the ACS Scanner V4 still loads its
-  vulnerability database (about 45 minutes after `bootstrap.sh` on a fresh cluster). Until then,
+- **ACS needs ~40 min more:** after all apps are Synced/Healthy (~20 min), the ACS Scanner V4 still
+  loads its vulnerability database (about 60 minutes after `bootstrap.sh` on a fresh cluster). Until then,
   the `acs-image-scan` / `acs-image-check` pipeline tasks wait (up to 60 min, then fail with
   `the matcher is not initialized`), so a build started early just takes longer. Bootstrap well
   ahead of the demo; `./scripts/wait-for-acs.sh` shows the progress and returns once all matchers
@@ -100,7 +100,7 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
 Use two browser windows: a **private window as `pe1`** (platform engineer) and a **normal window
 as `dev1`** (developer). Before the audience arrives, open one entity's Docs tab once (the first
 TechDocs build briefly loads the RHDH backend). On a fresh cluster, run `./scripts/wait-for-acs.sh`
-before the first build: ACS needs about 45 minutes after bootstrap ([why](#set-up-30-45-min)).
+before the first build: ACS needs about 60 minutes after bootstrap ([why](#set-up-30-45-min)).
 
 0. **`pe1` shows the golden paths:** the template repo `rhdh/golden-path-templates` in GitLab,
    owned and versioned by the platform team. To show how a template gets into the portal:

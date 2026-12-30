@@ -6,8 +6,11 @@ Until then `acs-image-scan` / `acs-image-check` fail with `the matcher is not in
 initial load for the vulnerability store is in progress`. The demo only needs to show that
 scanning happens, not complete scan results.
 
-Changes are in (30 Dec 2026, checked against the repo and the ACS 5.0 sources); measurements on a
-fresh cluster are still open.
+Measured on a fresh cluster on 30 Dec 2026 (details in ARCHITECTURE.md §7): **58 min** from
+`bootstrap.sh` to ready matchers, so no faster than before (60 min). The pipeline now waits instead
+of failing, which is the part that helps the demo. Where the time goes: ~10 min until Central has
+vulnerability data to serve (matchers get 404, retry every 5 min), then ~42 min importing the
+`rhel-vex` bundle row by row on one matcher. Neither CPU nor disk is the limit.
 
 ## Do
 
@@ -17,7 +20,7 @@ fresh cluster are still open.
   start at once. Inside the `acs` app only the operator Subscription (wave -2, waits for the CSV)
   and the cert copy job (wave 1) come before the Central (wave 2); it has no dependency on Quay,
   Vault, ODF or OAuth (the Quay integration and token jobs are wave 3, after the Central).
-  - [ ] Measure: Central `creationTimestamp` relative to `bootstrap.sh` start (expect a few min).
+  - [x] Measured: Central created 3 min after `bootstrap.sh` start (08:03:37 / 08:06:42).
 
 - [x] **Give the scanner more resources.** Central CR now has `spec.scannerV4` (values in
   `acs-instance/values.yaml`). ACS 5.0 defaults (stackrox `release-5.0` Helm defaults): matcher
@@ -27,12 +30,13 @@ fresh cluster are still open.
   `scannerV4.db.fastStorage.enabled` (off: unmeasured, AWS-only).
   - Also removed dead config from the Central CR: `spec.scanner` (legacy scanner, "removed, field
     ignored" in 5.0) and `spec.central.persistence` (unused since 4.6).
-  - [ ] Measure on the fresh cluster: `./scripts/wait-for-acs.sh` prints the minutes since Central
-    creation; compare with the ~42 min of 29 Dec. Watch `oc adm top pod -n stackrox` during the
-    load to see whether the matcher or the DB is the bottleneck.
-  - [ ] Storage A/B on the same cluster if the DB is the bottleneck: enable `fastStorage`, delete
-    the `scanner-v4-db` PVC + pod (the operator recreates them, the load starts over) and time again.
-  - [ ] Record the result in the sizing section (ARCHITECTURE.md §7).
+  - [x] Measured: matchers ready 55 min after Central creation (58 after bootstrap; 29 Dec: ~57 /
+    60, the "42 min" counted from all-apps-Healthy). Matchers use ~0.3 CPU, `scanner-v4-db`
+    ~0.8-1.5 CPU (limit 4), the DB runs one `INSERT ... uo_vuln` at a time without waiting on I/O:
+    the import is round-trip-bound. The higher limits are harmless but don't help.
+  - [x] Storage A/B: `fastStorage` on, PVC deleted, load restarted (Central already had the data):
+    `rhel-vex` 42.4 min vs. ~42 min on default gp3. No effect, `fastStorage` stays off.
+  - [x] Recorded in ARCHITECTURE.md §7.
 
 - [x] **Make the pipeline wait instead of fail.** `acs-image-scan` and `acs-image-check` run
   roxctl in a loop: while the error contains "matcher is not initialized" they retry every 30 s,
@@ -41,14 +45,16 @@ fresh cluster are still open.
   3×10 s (only for short hiccups; the old 20 min retry didn't prevent the failure). The three
   PipelineRuns in `triggers.yaml` get `timeouts.pipeline: 2h` (default 1 h). README updated.
   `acs-deployment-check` runs after the scan, so it needs no wait.
-  - [ ] Verify on the fresh cluster: start a build right after bootstrap, it should wait and pass.
+  - [x] Verified: `claims-early` built 26 min after bootstrap; both ACS tasks logged "still loading,
+    retrying in 30s" for 29 min, then passed; the whole PipelineRun succeeded.
 
 - [x] **Readiness check in docs/scripts.** `scripts/wait-for-acs.sh [timeout-min]` waits until
   every `scanner-v4-matcher` pod logged "all vulnerability bundles were updated at least once:
   setting to initialized" (the matcher's own readiness flag, stackrox
   `scanner/matcher/updater/vuln/updater.go`), shows bundles completed per pod and the minutes
   since Central creation. README references it instead of the inline log command.
-  - [ ] Verify on the fresh cluster (pod label `app=scanner-v4-matcher`, message text).
+  - [x] Verified: label and message match, returned 0 when both matchers were ready. A matcher
+    whose bundles were all imported by the other one only flags itself ready on its next 5-min run.
 
 - [x] **Import only the bundles the demo needs.** ACS 5.0.0+ matcher setting
   `vuln_bundle_allowlist` (env `SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST`, comma-separated; stackrox
@@ -56,9 +62,11 @@ fresh cluster are still open.
   `scannerV4.matcher.bundleAllowlist` in `acs-instance/values.yaml` (`spec.customize.envVars`):
   `rhel-vex, osv, nvd, epss, cisa-kev, stackrox-rhel-csaf, manual` (skips alpine, aws, debian,
   oracle, photon, suse, ubuntu). Documented in README "Good to know", ARCHITECTURE 4.9 and 8.
-  - [ ] Verify on the fresh cluster: matcher logs "vulnerability bundle allowlist is active" and
-    "skipping bundle (not in allowlist)"; a golden-path build shows CVEs (RHEL + Java); measure the
-    load time.
+  - [x] Verified: both log lines appear, 7 bundles imported. Scan of `claims-early`: 606 RHEL CVEs;
+    131 Java components recognised, none with CVEs (current Red Hat Quarkus 3.40 builds; `osv/maven`
+    data was imported).
+  - [x] Load time: **no gain**. `rhel-vex` is the critical path and the other OS bundles were
+    imported in parallel by the second matcher anyway (29 Dec without allowlist: 60 min, now 58).
 
 ## Only if the above isn't enough
 

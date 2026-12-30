@@ -483,6 +483,14 @@ Largest requesters: ACS (~11 CPU / 23 GiB), TPA (16.5 GiB, two 8 GiB pods), Quay
 9 GiB). The standalone Multicloud Object Gateway requests 1.6 CPU / 5.5 GiB (lowered in chart `odf`;
 ODF's defaults are 4.2 CPU / 17.5 GiB).
 
+ACS Scanner V4 initial load (fresh cluster, 30 Dec 2026): Central created 3 min after `bootstrap.sh`,
+all apps Healthy after 18 min, matchers ready after 58 min (29 Dec, before the Scanner V4 changes:
+60 min). The first 10 min are lost because Central has no vulnerability data yet when the matchers
+first ask (404, retry every 5 min); then `rhel-vex` alone takes ~42 min, imported row by row on one
+matcher. During the import `scanner-v4-db` uses ~0.8-1.5 CPU (limit 4) and the matchers ~0.3 CPU
+(limit 4), and a gp3 volume with 6000 IOPS / 500 MiB/s gave the same time as default gp3: more CPU,
+memory or disk does not help.
+
 ## 8. Design decisions
 
 - **Golden paths, owned by the platform team.** Both templates live in one Git repo the platform
@@ -504,7 +512,7 @@ ODF's defaults are 4.2 CPU / 17.5 GiB).
 - **Quarkus pipelines live in the dev namespace**, so exactly three namespaces exist per app.
   Promotions are commits to the GitOps repo (no merge request): the tag or release is the approval.
 - **ACS loads only part of the vulnerability database.** A fresh Scanner V4 imports all
-  vulnerability bundles before it can scan (~45 min). The demo only scans UBI-based Java images,
+  vulnerability bundles before it can scan (~60 min after bootstrap). The demo only scans UBI-based Java images,
   so the matcher imports just `rhel-vex`, `osv` and the enrichment bundles (`nvd`, `epss`,
   `cisa-kev`, `stackrox-rhel-csaf`, `manual`) via the undocumented ACS 5.0 setting
   `SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST`, which ACS logs as "do not use in production". Images

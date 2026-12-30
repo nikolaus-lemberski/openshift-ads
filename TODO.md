@@ -67,7 +67,10 @@ What 2.1 changed (all in `platform/charts/developer-hub*`):
 
 ## Final check
 
-- [ ] **Fresh bootstrap of the whole platform.** Steps 2–6 were verified in place on one cluster (reinstalling Keycloak, RHDH, Quay and TPA namespaces; upgrading Vault). Run `bootstrap.sh` on a new cluster and one golden path (`test-app.sh`, `test-order.sh`) to confirm the combined state.
+- [x] **Fresh bootstrap of the whole platform.** Steps 2–6 were verified in place on one cluster (reinstalling Keycloak, RHDH, Quay and TPA namespaces; upgrading Vault). Run `bootstrap.sh` on a new cluster and one golden path (`test-app.sh`, `test-order.sh`) to confirm the combined state.
+  Done 30 Dec 2026: all 18 apps Synced/Healthy 18 min after `bootstrap.sh` (cluster with an existing
+  `rhbk` identity provider and `sso.` host, both handled); `test-app.sh claims-early` built,
+  scanned and deployed to dev; `test-order.sh claims-db` + `verify-db.sh` OK (PostgreSQL 17).
 
 ## Deferred
 
