@@ -50,21 +50,22 @@ fresh cluster are still open.
   since Central creation. README references it instead of the inline log command.
   - [ ] Verify on the fresh cluster (pod label `app=scanner-v4-matcher`, message text).
 
+- [x] **Import only the bundles the demo needs.** ACS 5.0.0+ matcher setting
+  `vuln_bundle_allowlist` (env `SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST`, comma-separated; stackrox
+  `scanner/config/config.go`), logged as "do not use in production". Enabled via
+  `scannerV4.matcher.bundleAllowlist` in `acs-instance/values.yaml` (`spec.customize.envVars`):
+  `rhel-vex, osv, nvd, epss, cisa-kev, stackrox-rhel-csaf, manual` (skips alpine, aws, debian,
+  oracle, photon, suse, ubuntu). Documented in README "Good to know", ARCHITECTURE 4.9 and 8.
+  - [ ] Verify on the fresh cluster: matcher logs "vulnerability bundle allowlist is active" and
+    "skipping bundle (not in allowlist)"; a golden-path build shows CVEs (RHEL + Java); measure the
+    load time.
+
 ## Only if the above isn't enough
 
 - [ ] **Pre-loaded scanner DB dump.** `pg_dump` a fully loaded `scanner-v4-db` and restore it
   on a fresh cluster before the matcher starts; the matcher would then apply only a small
   delta update. Unsupported, tied to the exact ACS version and bundle schema (breaks silently on
   ACS upgrades), and adds a large artifact plus a restore job to maintain.
-
-- [ ] **Import only the bundles the demo needs.** ACS 5.0.0+ matcher setting
-  `vuln_bundle_allowlist` (env `SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST`, comma-separated; stackrox
-  `scanner/config/config.go`), logged as "do not use in production". Wired as
-  `scannerV4.matcher.bundleAllowlist` in `acs-instance/values.yaml` (via `spec.customize.envVars`),
-  empty = off. For UBI + Maven images: `rhel-vex, osv, nvd, epss, cisa-kev, stackrox-rhel-csaf,
-  manual` (skips alpine, aws, debian, oracle, photon, suse, ubuntu). Trade-off: CVEs in images on
-  other base OSes (e.g. GitLab, SonarQube in the cluster's violations view) go undetected. Measure
-  the gain before enabling; probably modest, since osv, nvd and rhel-vex are likely the big ones.
 
 ## Ruled out / unclear
 

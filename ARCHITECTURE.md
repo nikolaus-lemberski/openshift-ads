@@ -394,6 +394,7 @@ What a production setup would do differently; worth saying in customer conversat
 | Area | In this demo | Production |
 |---|---|---|
 | ACS policy | `Fixable Severity at least Important` is set to **inform** (`acs-policy-config` job), so fixable CVEs don't block the demo build | Enforce it at build time (and possibly deploy time) |
+| ACS vulnerability data | Scanner V4 imports only the bundles the golden-path images need (`rhel-vex`, `osv` + enrichment; `scannerV4.matcher.bundleAllowlist` in `acs-instance`), for a shorter initial load. ACS marks this "do not use in production": CVEs in Alpine, Debian, Ubuntu, SUSE, Oracle, Amazon or Photon based images (e.g. GitLab, SonarQube) are not detected | All bundles (empty allowlist, the default) |
 | Conforma | `@minimal` plus exclusions | A stricter rule collection, e.g. require the SBOM and source correlation once the attestation format allows |
 | Pipeline credentials | Pipelines use the GitLab **root** token, the Quay admin's robot auth and the SonarQube admin from Vault | Per-app GitLab project/deploy tokens, per-org Quay robots, a Sonar analysis token |
 | GitOps commits | Pushed by the pipeline as `root`, unsigned | Bot user with minimal rights; signed commits; protected branch |
@@ -416,7 +417,7 @@ What a production setup would do differently; worth saying in customer conversat
 | **GitLab** (CE, `quay.io/redhat-gpte`) | Source and GitOps repos, webhooks | `gitlab` | Local users with the common password; root PAT generated and stored in Vault (`gitlab/token`); groups `acme`, `devteam1`, `rhdh` |
 | **OpenShift Pipelines** | Runs the pipelines; Triggers; Chains | `openshift-pipelines` | Coschedule `pipelineruns`; Chains keyless via Fulcio, Rekor upload, deep inspection ([4.2](#42-keyless-signing-with-tekton-chains)) |
 | **Trusted Artifact Signer** | Private Sigstore | `trusted-artifact-signer` | Securesign `v1`; Fulcio issuers Keycloak (email) + Kubernetes (SA); Rekor with search index; TUF root keys in Secret `tuf-root-keys` ([4.6](#46-trust-root-trusted-artifact-signer)) |
-| **Advanced Cluster Security** | Image scan, build- and deploy-time policies | `stackrox` | Central + SecuredCluster `local-cluster`; Scanner V4 matcher CPU limit raised to 4 for the initial vulnerability load (`wait-for-acs.sh` checks readiness); API token job → Vault `acs/api-token`; Quay image integration; `Fixable Severity at least Important` set to inform; on releases without the `OLMConfig` option: admission policy `rhacs-require-cluster-privileges` and `IGNORE_UNSAFE_RBAC=true` |
+| **Advanced Cluster Security** | Image scan, build- and deploy-time policies | `stackrox` | Central + SecuredCluster `local-cluster`; Scanner V4 matcher CPU limit raised to 4 and vulnerability bundles limited to RHEL + Java ([8](#8-design-decisions)) for the initial load (`wait-for-acs.sh` checks readiness); API token job → Vault `acs/api-token`; Quay image integration; `Fixable Severity at least Important` set to inform; on releases without the `OLMConfig` option: admission policy `rhacs-require-cluster-privileges` and `IGNORE_UNSAFE_RBAC=true` |
 | **Trusted Profile Analyzer** | SBOM repository and analysis | `trusted-profile-analyzer` | Chart 3.1.3 (TPA 3.1, Helm schema validation skipped); SBOM upload `POST /api/v3/sbom`; Postgres + NooBaa bucket; OIDC via Keycloak, pipeline uploads with client `tpa-cli` (client credentials) |
 | **Conforma** | Policy verification before promotion | (pipeline task) | CLI image `rhtas/ec-rhel9:0.9`; pinned release policy, `@minimal` ([4.5](#45-verification-gate-conforma)) |
 | **SonarQube** (community) | Static analysis, quality gate | `sonarqube` | Own Postgres; admin password from Vault; gate `Acme` as default ([4.7](#47-scanning-and-policy-acs-and-sonarqube)); token in Vault for RHDH |
@@ -502,5 +503,13 @@ ODF's defaults are 4.2 CPU / 17.5 GiB).
   Public because `rhdh-gitops` has no GitLab credentials.
 - **Quarkus pipelines live in the dev namespace**, so exactly three namespaces exist per app.
   Promotions are commits to the GitOps repo (no merge request): the tag or release is the approval.
+- **ACS loads only part of the vulnerability database.** A fresh Scanner V4 imports all
+  vulnerability bundles before it can scan (~45 min). The demo only scans UBI-based Java images,
+  so the matcher imports just `rhel-vex`, `osv` and the enrichment bundles (`nvd`, `epss`,
+  `cisa-kev`, `stackrox-rhel-csaf`, `manual`) via the undocumented ACS 5.0 setting
+  `SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST`, which ACS logs as "do not use in production". Images
+  on other base OSes show no OS-package CVEs. Revert by setting
+  `scannerV4.matcher.bundleAllowlist: []` in `platform/charts/acs/acs-instance/values.yaml`
+  ([4.9](#49-demo-shortcuts-and-known-gaps)).
 - **No Pipelines as Code.** The pipelines live in the platform-owned GitOps repo and a GitLab
   webhook starts them; pipeline definitions in the source repo would hand them to the app team.
