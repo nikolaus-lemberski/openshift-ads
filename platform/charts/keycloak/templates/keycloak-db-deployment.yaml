@@ -1,4 +1,11 @@
 # PostgreSQL for Keycloak, created before the Keycloak instance (wave -3).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: keycloak-db
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -23,6 +30,7 @@ spec:
         app.kubernetes.io/name: keycloak-db
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      serviceAccountName: keycloak-db
       securityContext:
         runAsNonRoot: true
         seccompProfile:

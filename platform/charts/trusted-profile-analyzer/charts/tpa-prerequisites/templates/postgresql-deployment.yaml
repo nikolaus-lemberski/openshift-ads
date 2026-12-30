@@ -1,3 +1,10 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tpa-postgresql
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +29,7 @@ spec:
         app.kubernetes.io/name: tpa-postgresql
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      serviceAccountName: tpa-postgresql
       securityContext:
         runAsNonRoot: true
         seccompProfile:
