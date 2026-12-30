@@ -16,38 +16,10 @@ FAILED=0
 fail() { echo "FAIL: $*" >&2; FAILED=1; }
 
 # --- 1. Placeholders ---------------------------------------------------------------------------
-# Same keys as render_placeholders in scripts/lib.sh and the sed in the template-publisher Job.
-PLACEHOLDER_KEYS="gitlab_host cluster_subdomain keycloak_host rhdh_host rhdh_gitops_namespace"
+# unknown_placeholders and PLACEHOLDER_KEYS (lib.sh): the same rule the publishers apply after sed.
+source scripts/lib.sh
 
-# Not placeholders, so skipped:
-#   ${{ ... }}          Nunjucks, rendered by the scaffolder
-#   {{ .field }}        Go templates (ExternalSecret target templates)
-#   # ... {{ x }}       comment lines
-#   <chart>/templates/  Helm charts inside a skeleton (any dir with a Chart.yaml)
-check_placeholders() {
-  local charts=() f
-  while IFS= read -r f; do charts+=(-path "$(dirname "$f")/templates" -prune -o); done \
-    < <(find templates platform/catalog -name Chart.yaml)
-  find templates platform/catalog ${charts[@]+"${charts[@]}"} -type f -print0 \
-    | xargs -0 awk -v keys="$PLACEHOLDER_KEYS" '
-        BEGIN { n = split(keys, k, " "); for (i = 1; i <= n; i++) ok[k[i]] = 1 }
-        FNR == 1 { file = FILENAME }
-        /^[[:space:]]*#/ { next }
-        {
-          rest = $0; col = 0
-          while ((p = index(rest, "{{")) > 0) {
-            before = (col + p > 1) ? substr($0, col + p - 1, 1) : ""
-            tail = substr(rest, p + 2); e = index(tail, "}}")
-            if (e == 0) break
-            tok = substr(tail, 1, e - 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", tok)
-            if (before != "$" && tok !~ /^\./ && !(tok in ok))
-              printf "%s:%d: unknown placeholder {{ %s }}\n", file, FNR, tok
-            col += p + 1 + e + 1; rest = substr(rest, p + 2 + e + 1)
-          }
-        }'
-}
-
-out="$(check_placeholders)"
+out="$(unknown_placeholders templates platform/catalog)"
 if [[ -n "$out" ]]; then
   echo "$out" >&2
   fail "placeholders: allowed keys are: $PLACEHOLDER_KEYS"

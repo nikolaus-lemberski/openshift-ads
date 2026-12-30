@@ -37,6 +37,7 @@ gitlab_ensure_project() {   # gitlab_ensure_project <group> <project> <descripti
         --data-urlencode "name=$project" --data-urlencode "path=$project" \
         --data-urlencode "namespace_id=$ns_id" --data-urlencode "visibility=public" \
         --data-urlencode "default_branch=main" --data-urlencode "description=$desc" \
+        --data-urlencode "initialize_with_readme=true" \
       | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))')"
   [[ -n "$id" ]] || { echo "ERROR: could not create GitLab project $group/$project" >&2; return 1; }
   echo "    GitLab project $group/$project created (id $id)"
@@ -56,7 +57,8 @@ gitlab_push_dir() {   # gitlab_push_dir <local-dir> <group/project> <commit-mess
     git add -A
     if git diff --cached --quiet; then echo "    $repo: no changes"; exit 0; fi
     git -c user.name="Golden Path Templates" -c user.email="golden-path-templates@localhost" commit -qm "$msg"
-    git push -q origin main 2>&1 | grep -v '^remote:' || true
+    out="$(git push -q origin main 2>&1)" \
+      || { echo "$out" | grep -v '^remote:' >&2; echo "ERROR: push to $repo failed" >&2; exit 1; }
     echo "    $repo: pushed $(git rev-parse --short HEAD)"
   )
   local rc=$?
@@ -64,20 +66,54 @@ gitlab_push_dir() {   # gitlab_push_dir <local-dir> <group/project> <commit-mess
   return $rc
 }
 
+PLACEHOLDER_KEYS="gitlab_host cluster_subdomain keycloak_host rhdh_host rhdh_gitops_namespace"
+
 render_placeholders() {   # render_placeholders <dir>  - replaces {{ gitlab_host }} etc. in all files
-  local dir="$1"
+  local dir="$1" v
+  KEYCLOAK_HOST="${KEYCLOAK_HOST:-sso.${APPS_DOMAIN:-}}"
+  for v in GITLAB_HOST APPS_DOMAIN KEYCLOAK_HOST RHDH_HOST RHDH_GITOPS_NAMESPACE; do
+    [[ -n "${!v:-}" ]] || { echo "ERROR: $v is empty" >&2; return 1; }
+  done
   find "$dir" -type f -print0 | while IFS= read -r -d '' f; do
     sed -i.bak -E \
       -e "s/\{\{ *gitlab_host *\}\}/${GITLAB_HOST}/g" \
       -e "s/\{\{ *cluster_subdomain *\}\}/${APPS_DOMAIN}/g" \
-      -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST:-sso.${APPS_DOMAIN}}/g" \
+      -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST}/g" \
       -e "s/\{\{ *rhdh_host *\}\}/${RHDH_HOST}/g" \
       -e "s/\{\{ *rhdh_gitops_namespace *\}\}/${RHDH_GITOPS_NAMESPACE}/g" \
       "$f" && rm -f "$f.bak"
   done
-  if grep -rEn '\{\{ *(gitlab_host|cluster_subdomain|rhdh_gitops_namespace|keycloak_host|rhdh_host) *\}\}' "$dir"; then
-    echo "ERROR: unreplaced placeholders left" >&2; return 1
-  fi
+  local left; left="$(unknown_placeholders "$dir")"
+  [[ -z "$left" ]] || { echo "$left" >&2; echo "ERROR: unreplaced placeholders left (known: $PLACEHOLDER_KEYS)" >&2; return 1; }
+}
+
+# unknown_placeholders <dir>...  - prints "file:line: ..." for every {{ x }} that is not one of
+# PLACEHOLDER_KEYS. Used by render_placeholders (after sed) and scripts/check.sh (offline).
+# Not placeholders, so skipped:
+#   ${{ ... }}          Nunjucks, rendered by the scaffolder
+#   {{ .field }}        Go templates (ExternalSecret target templates)
+#   # ... {{ x }}       comment lines
+#   <chart>/templates/  Helm charts inside a skeleton (any dir with a Chart.yaml)
+unknown_placeholders() {
+  local prune=() f
+  while IFS= read -r f; do prune+=(-path "$(dirname "$f")/templates" -prune -o); done \
+    < <(find "$@" -name Chart.yaml)
+  find "$@" ${prune[@]+"${prune[@]}"} -type f -print0 \
+    | xargs -0 awk -v keys="$PLACEHOLDER_KEYS" '
+        BEGIN { n = split(keys, k, " "); for (i = 1; i <= n; i++) ok[k[i]] = 1 }
+        /^[[:space:]]*#/ { next }
+        {
+          rest = $0; col = 0
+          while ((p = index(rest, "{{")) > 0) {
+            before = (col + p > 1) ? substr($0, col + p - 1, 1) : ""
+            tail = substr(rest, p + 2); e = index(tail, "}}")
+            if (e == 0) break
+            tok = substr(tail, 1, e - 1); gsub(/^[[:space:]]+|[[:space:]]+$/, "", tok)
+            if (before != "$" && tok !~ /^\./ && !(tok in ok))
+              printf "%s:%d: unknown placeholder {{ %s }}\n", FILENAME, FNR, tok
+            col += p + 1 + e + 1; rest = substr(rest, p + 2 + e + 1)
+          }
+        }'
 }
 
 # --- RHDH API (token: RHDH_TOKEN or the demo's backend-secret, an api-clients static token) ---

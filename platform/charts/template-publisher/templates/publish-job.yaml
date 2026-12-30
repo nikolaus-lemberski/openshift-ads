@@ -1,5 +1,6 @@
-# Replaces scripts/publish-template.sh: copies directories of this repo into GitLab projects,
-# replacing the {{ "{{" }} gitlab_host {{ "}}" }}, {{ "{{" }} cluster_subdomain {{ "}}" }},
+# Cluster counterpart of scripts/publish-template.sh: copies directories of this repo into GitLab
+# projects with the same scripts/lib.sh functions (from the checked-out commit), replacing the
+# {{ "{{" }} gitlab_host {{ "}}" }}, {{ "{{" }} cluster_subdomain {{ "}}" }},
 # {{ "{{" }} keycloak_host {{ "}}" }}, {{ "{{" }} rhdh_host {{ "}}" }} and
 # {{ "{{" }} rhdh_gitops_namespace {{ "}}" }} placeholders. RHDH's GitLab catalog provider
 # discovers the catalog-info.yaml of each project within 5 minutes.
@@ -71,37 +72,21 @@ spec:
               fi
               git clone -q "$REPO_URL" "$SRC"
               git -C "$SRC" checkout -q "$REPO_REF"
-              echo "Source: $REPO_URL @ $(git -C "$SRC" rev-parse --short HEAD)"
+              REV=$(git -C "$SRC" rev-parse --short HEAD)
+              echo "Source: $REPO_URL @ $REV"
 
+              # Same render / create / push as scripts/publish-template.sh. Not detect_env: the
+              # hosts come from Helm (env above), not from oc.
+              source "$SRC/scripts/lib.sh"
               echo "$PUBLISH" | while IFS='|' read -r path project desc; do
                 [ -n "$path" ] || continue
                 echo "== $path -> ${GITLAB_GROUP}/${project}"
-                if ! api "/projects/${GITLAB_GROUP}%2F${project}" > /dev/null 2>&1; then
-                  api "/projects" -X POST --data-urlencode "name=${project}" --data-urlencode "path=${project}" \
-                    --data-urlencode "namespace_id=${GROUP_ID}" --data-urlencode "visibility=public" \
-                    --data-urlencode "description=${desc}" --data-urlencode "initialize_with_readme=true" \
-                    --data-urlencode "default_branch=main" > /dev/null
-                  echo "   project created"
-                fi
-                WORK="/tmp/work-${project}"
-                rm -rf "$WORK"
-                git clone -q "https://oauth2:${GITLAB_TOKEN}@${GITLAB_HOST}/${GITLAB_GROUP}/${project}.git" "$WORK"
-                find "$WORK" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-                cp -R "$SRC/$path"/. "$WORK"/
-                find "$WORK" -path "$WORK/.git" -prune -o -type f -print0 | xargs -0 sed -i -E \
-                  -e "s/\{\{ *gitlab_host *\}\}/${GITLAB_HOST}/g" \
-                  -e "s/\{\{ *cluster_subdomain *\}\}/${APPS_DOMAIN}/g" \
-                  -e "s/\{\{ *keycloak_host *\}\}/${KEYCLOAK_HOST}/g" \
-                  -e "s/\{\{ *rhdh_host *\}\}/${RHDH_HOST}/g" \
-                  -e "s/\{\{ *rhdh_gitops_namespace *\}\}/${RHDH_GITOPS_NAMESPACE}/g"
-                cd "$WORK"
-                git add -A
-                if git diff --cached --quiet; then echo "   no changes"; cd /; continue; fi
-                git -c user.name="Golden Path Templates" -c user.email="golden-path-templates@localhost" \
-                  commit -qm "Publish ${path} from $(git -C "$SRC" rev-parse --short HEAD)"
-                git push -q origin HEAD:main
-                echo "   pushed $(git rev-parse --short HEAD)"
-                cd /
+                OUT="/tmp/out-${project}"
+                rm -rf "$OUT" && mkdir -p "$OUT"
+                cp -R "$SRC/$path"/. "$OUT"/
+                render_placeholders "$OUT"
+                gitlab_ensure_project "$GITLAB_GROUP" "$project" "$desc"
+                gitlab_push_dir "$OUT" "${GITLAB_GROUP}/${project}" "Publish ${path} from ${REV}"
               done
       volumes:
         - name: source-repo
