@@ -19,7 +19,7 @@ metadata:
     - postgresql
     - database
   links:
-    - url: https://rhdh-gitops-server-rhdh-gitops.${{ values.cluster_subdomain }}/applications/${{ values.gitops_namespace }}/${{ values.name }}-db
+    - url: https://rhdh-gitops-server-${{ values.gitops_namespace }}.${{ values.cluster_subdomain }}/applications/${{ values.gitops_namespace }}/${{ values.name }}-db
       title: Argo CD application
       icon: dashboard
     - url: https://console-openshift-console.${{ values.cluster_subdomain }}/k8s/ns/${{ values.namespace }}/postgresql.cnpg.io~v1~Cluster/${{ values.name }}

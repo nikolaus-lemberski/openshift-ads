@@ -64,7 +64,7 @@ spec:
           workspace: source
         - name: maven-cache
           workspace: maven-cache
-    - name: build-tagged-image
+    - name: build-and-push
       runAfter:
         - maven-build
       taskRef:
@@ -92,20 +92,20 @@ spec:
           workspace: dockerconfig
     - name: acs-image-scan
       runAfter:
-        - build-tagged-image
+        - build-and-push
       taskRef:
         name: acs-image-scan-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
     - name: acs-image-check
       runAfter:
-        - build-tagged-image
+        - build-and-push
       taskRef:
         name: acs-image-check-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
     - name: acs-deployment-check
       # after the scan: Central knows the image then, so image policies (fixable CVEs) are
       # evaluated on every run, not only when the image happens to be cached already
@@ -119,7 +119,7 @@ spec:
         - name: IMAGE_TAG
           value: $(params.git-tag)
         - name: IMAGE_DIGEST
-          value: $(tasks.build-tagged-image.results.IMAGE_DIGEST)
+          value: $(tasks.build-and-push.results.IMAGE_DIGEST)
     - name: generate-sbom
       runAfter:
         - acs-image-scan
@@ -129,7 +129,7 @@ spec:
         name: generate-sbom-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
         - name: SOURCE_NAME
           value: "${{ values.name }}"
         - name: SOURCE_VERSION
@@ -161,6 +161,6 @@ spec:
         name: trigger-validation-secured
       params:
         - name: IMAGE
-          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-tagged-image.results.IMAGE_DIGEST)"
+          value: "${{ values.image_host }}/${{ values.image_organization }}/${{ values.name }}@$(tasks.build-and-push.results.IMAGE_DIGEST)"
         - name: GIT_TAG
           value: $(params.git-tag)

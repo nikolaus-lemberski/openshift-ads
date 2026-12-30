@@ -156,7 +156,7 @@ spec:
         url: ${{ steps['publish'].output.remoteUrl }}
       - title: Argo CD application
         icon: dashboard
-        url: https://rhdh-gitops-server-rhdh-gitops.{{ cluster_subdomain }}/applications/{{ rhdh_gitops_namespace }}/${{ parameters.name }}-db
+        url: https://rhdh-gitops-server-{{ rhdh_gitops_namespace }}.{{ cluster_subdomain }}/applications/{{ rhdh_gitops_namespace }}/${{ parameters.name }}-db
     text:
       - title: Connection details
         content: |
