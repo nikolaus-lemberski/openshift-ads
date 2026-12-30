@@ -47,7 +47,7 @@ scannerV4:
     # import is mostly DB writes). Off by default; the PVC's class can't change later, so
     # switching needs the scanner-v4-db PVC deleted (the operator recreates it, data reloads).
     fastStorage:
-      enabled: false
+      enabled: true   # A/B test 30 Dec 2026
       name: gp3-csi-scanner
       iops: "6000"
       throughput: "500"

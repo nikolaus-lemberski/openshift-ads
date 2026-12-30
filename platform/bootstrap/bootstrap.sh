@@ -182,6 +182,7 @@ When all apps are Synced/Healthy:
   Users          dev1, dev2 (developers), pe1, pe2 (platform engineers)
   Password       $PASSWORD   (all users and admins; also in the root Application)
 
-On a fresh cluster, ACS scans images only ~45 minutes after this script (its scanner loads the
-vulnerability database first): builds started earlier fail the ACS tasks and need a re-run.
+On a fresh cluster, ACS scans images only some time after this script (its scanner loads the
+vulnerability database first): the ACS pipeline tasks of earlier builds wait for it (up to 60 min).
+Progress: scripts/wait-for-acs.sh
 INFO
