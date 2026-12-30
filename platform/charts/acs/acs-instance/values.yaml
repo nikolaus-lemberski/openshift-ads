@@ -21,20 +21,6 @@ scannerV4:
       limits:
         cpu: "4"
         memory: 6Gi
-    # Import only these vulnerability bundles (env SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST,
-    # ACS 5.0+, marked "do not use in production"; skipped bundles mean undetected CVEs), so the
-    # initial load on a fresh cluster is shorter. [] = all bundles (production behaviour).
-    # Bundles in 5.0: alpine aws debian oracle osv photon rhel-vex suse ubuntu (OS/language
-    # matchers), nvd epss cisa-kev stackrox-rhel-csaf manual (enrichment). The golden-path images
-    # are UBI + Maven: RHEL packages (rhel-vex) and Java (osv), plus all enrichment bundles.
-    bundleAllowlist:
-      - rhel-vex
-      - osv
-      - nvd
-      - epss
-      - cisa-kev
-      - stackrox-rhel-csaf
-      - manual
   db:
     resources:
       requests:

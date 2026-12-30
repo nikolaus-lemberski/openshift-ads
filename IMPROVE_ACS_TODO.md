@@ -67,6 +67,8 @@ vulnerability data to serve (matchers get 404, retry every 5 min), then ~42 min 
     data was imported).
   - [x] Load time: **no gain**. `rhel-vex` is the critical path and the other OS bundles were
     imported in parallel by the second matcher anyway (29 Dec without allowlist: 60 min, now 58).
+  - [x] Removed again (30 Dec 2026): no time saved, "do not use in production", hides OS CVEs of
+    non-RHEL images. Chart values, Central CR `customize.envVars` and docs reverted.
 
 ## Only if the above isn't enough
 

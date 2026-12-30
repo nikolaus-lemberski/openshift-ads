@@ -23,9 +23,9 @@ spec:
       name: central-default-tls-cert
   egress:
     connectivityPolicy: Online
-  # The first start loads the whole vulnerability database into scanner-v4-db (~45 min on a
-  # fresh cluster with the defaults); scans fail with "matcher is not initialized" until then.
-  # The matcher's default limit (1 CPU) is raised so the import isn't CPU-throttled.
+  # The first start loads the whole vulnerability database into scanner-v4-db (~55 min on a
+  # fresh cluster); scans fail with "matcher is not initialized" until then (the pipeline tasks
+  # wait). The matcher's default limit (1 CPU) is raised; measured: the import is not CPU-bound.
   scannerV4:
     scannerComponent: Enabled
     matcher:
@@ -38,12 +38,4 @@ spec:
       persistence:
         persistentVolumeClaim:
           storageClassName: {{ .Values.scannerV4.db.fastStorage.name }}
-{{- end }}
-{{- with .Values.scannerV4.matcher.bundleAllowlist }}
-  # Matcher imports only these vulnerability bundles (ACS 5.0+, "do not use in production"):
-  # faster initial load, but CVEs from other bundles are not detected. Only the matcher reads it.
-  customize:
-    envVars:
-      - name: SCANNER_V4_MATCHER_VULN_BUNDLE_ALLOWLIST
-        value: {{ join "," . | quote }}
 {{- end }}

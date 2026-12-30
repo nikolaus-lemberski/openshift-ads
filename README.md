@@ -247,11 +247,6 @@ same name just pushes new tags.
 - **No hard-coded cluster values, no stored tokens.** The scripts detect the apps domain and GitLab
   host and read the GitLab root token and RHDH API token from the cluster at run time (override
   with `GITLAB_TOKEN` / `RHDH_TOKEN`).
-- **ACS scans with a reduced vulnerability database.** To shorten the first start, Scanner V4
-  imports only the RHEL (`rhel-vex`) and language (`osv`) bundles plus enrichment data, which is
-  all the golden-path images need. ACS marks this "do not use in production": images on Alpine,
-  Debian, Ubuntu and other bases (e.g. GitLab, SonarQube) show no OS-package CVEs. Details and how
-  to turn it off: [ARCHITECTURE.md](ARCHITECTURE.md#8-design-decisions).
 - **Don't reuse a name you just deleted.** The old namespace stays `Terminating` for 15+ min.
 - **Changing templates:** cluster-specific values use placeholders (`{{ gitlab_host }}`,
   `{{ cluster_subdomain }}`, `{{ keycloak_host }}`, `{{ rhdh_host }}`, `{{ rhdh_gitops_namespace }}`)
