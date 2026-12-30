@@ -92,6 +92,11 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
   `the matcher is not initialized`), so a build started early just takes longer. Bootstrap well
   ahead of the demo; `./scripts/wait-for-acs.sh` shows the progress and returns once all matchers
   are ready.
+- **Is the demo ready?** `./scripts/ready.sh` checks everything once and prints OK / WAIT per item:
+  all Argo CD apps Synced/Healthy, ACS Scanner V4 loaded, the RHDH pod up for at least 3 minutes
+  (right after a restart the scaffolder can return empty responses), the template-publisher Job done
+  and both templates in the RHDH catalog, and GitLab, Keycloak and RHDH answering. Exit code 0 means
+  ready; `./scripts/ready.sh --wait` repeats every minute until it is (default timeout 90 min).
 - **Templates** are published automatically: on every commit, the `template-publisher` job pushes
   `templates/` to GitLab `rhdh/golden-path-templates`, and RHDH picks them up within 5 min.
 
@@ -99,8 +104,8 @@ oc get applications.argoproj.io -n openshift-gitops   # wait until all are Synce
 
 Use two browser windows: a **private window as `pe1`** (platform engineer) and a **normal window
 as `dev1`** (developer). Before the audience arrives, open one entity's Docs tab once (the first
-TechDocs build briefly loads the RHDH backend). On a fresh cluster, run `./scripts/wait-for-acs.sh`
-before the first build: ACS needs about 60 minutes after bootstrap ([why](#set-up-30-45-min)).
+TechDocs build briefly loads the RHDH backend). Before the first build, run `./scripts/ready.sh`
+(on a fresh cluster ACS needs about 60 minutes after bootstrap, [why](#set-up-30-45-min)).
 
 0. **`pe1` shows the golden paths:** the template repo `rhdh/golden-path-templates` in GitLab,
    owned and versioned by the platform team. To show how a template gets into the portal:
@@ -238,7 +243,7 @@ same name just pushes new tags.
 | Path | Content |
 |---|---|
 | `templates/` | The RHDH templates `postgres-database` and `quarkus-app` (`source/` = app repo, `gitops/` = GitOps repo with pipelines) |
-| `scripts/` | Rehearse/cleanup scripts above, `wait-for-acs` (Scanner V4 readiness), `publish-template` for trying template changes, shared `lib.sh` |
+| `scripts/` | Rehearse/cleanup scripts above, `ready` (is the demo ready?), `wait-for-acs` (Scanner V4 readiness), `check` (offline repo checks), `publish-template` for trying template changes, shared `lib.sh` |
 | `platform/` | `bootstrap/` (script, GitOps operator, root Application), `charts/` (app-of-apps and one chart per component), `catalog/` (System `acme-insurance`) |
 | `images/` | Screenshots used in this README |
 

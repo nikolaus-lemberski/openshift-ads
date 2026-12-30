@@ -184,5 +184,5 @@ When all apps are Synced/Healthy:
 
 On a fresh cluster, ACS scans images only some time after this script (its scanner loads the
 vulnerability database first): the ACS pipeline tasks of earlier builds wait for it (up to 60 min).
-Progress: scripts/wait-for-acs.sh
+Progress: scripts/wait-for-acs.sh - everything at once: scripts/ready.sh (--wait)
 INFO
